@@ -1,4 +1,5 @@
-import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { DefaultTheme, ThemeProvider } from "@react-navigation/native";
+import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
 import { Colors } from "@/constants/theme";
