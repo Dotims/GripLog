@@ -1,9 +1,9 @@
 import type { TrackingType } from "@griplog/core";
-import { Image } from "expo-image";
 import { Activity, Dumbbell, Timer, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { Picture } from "@/components/ui";
 import { Colors, Radii } from "@/constants/theme";
 
 import { animationUrl } from "./catalogue";
@@ -46,11 +46,13 @@ export function ExerciseImage({
   return (
     <View
       style={[styles.panel, variant === "hero" ? styles.hero : styles.thumb, style]}
-      accessibilityLabel={name}
-      accessibilityRole="image"
+      // A thumbnail sits beside the exercise's name and would only say it twice.
+      {...(variant === "hero"
+        ? ({ accessibilityRole: "image", accessibilityLabel: name } as const)
+        : ({ "aria-hidden": true } as const))}
     >
       {gif ? (
-        <Image
+        <Picture
           source={{ uri: gif }}
           style={StyleSheet.absoluteFill}
           contentFit="contain"

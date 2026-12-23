@@ -151,7 +151,7 @@ function LiftGoalEditor({
                 setTarget(null);
               }}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
+              aria-checked={selected}
               accessibilityLabel={exercise.name}
               style={({ pressed }) => [
                 styles.choice,

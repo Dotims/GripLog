@@ -1,6 +1,6 @@
-import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 
+import { Picture } from "@/components/ui";
 import { Colors, Radii } from "@/constants/theme";
 import { MuscleMap } from "@/features/muscles/MuscleMap";
 import type { WorkedMuscle } from "@/features/muscles/muscles";
@@ -18,7 +18,7 @@ export function WorkoutThumb({
   return (
     <View style={styles.tile}>
       {photoUri ? (
-        <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Picture source={{ uri: photoUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
         <MuscleMap muscles={muscles} height={HEIGHT - 8} />
       )}

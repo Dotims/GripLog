@@ -75,8 +75,9 @@ export function OptionsSheet({ visible, title, options, onClose }: OptionsSheetP
           {options.map((option) => (
             <Pressable
               key={option.label}
-              accessibilityRole="button"
-              accessibilityState={{ selected: option.selected ?? false }}
+              // One of several choices is a radio button; an action is a button.
+              accessibilityRole={option.selected === undefined ? "button" : "radio"}
+              aria-checked={option.selected}
               onPress={() => {
                 onClose();
                 option.onPress();

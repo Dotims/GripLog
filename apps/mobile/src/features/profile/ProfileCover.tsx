@@ -1,10 +1,10 @@
 import { startOfWeek } from "@griplog/core";
-import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
+import { Picture } from "@/components/ui";
 import { Colors } from "@/constants/theme";
 
 const GAP = 4;
@@ -70,7 +70,7 @@ function PhotoMosaic({
       accessibilityRole="imagebutton"
       accessibilityLabel="Open the workout of this photo"
     >
-      <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <Picture source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
     </Pressable>
   );
   const [first, second, third] = photos;

@@ -1,10 +1,9 @@
 import type { WeightUnit } from "@griplog/core";
-import { Image } from "expo-image";
 import { Trophy } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { AppText, Card } from "@/components/ui";
+import { AppText, Card, Picture } from "@/components/ui";
 import { Colors, Fonts, Radii, Spacing, tabular } from "@/constants/theme";
 import { formatRelativeDay, formatTime } from "@/lib/dates";
 
@@ -40,7 +39,7 @@ export function WorkoutCard({
     <>
       {author ? (
         <View style={styles.author}>
-          <View style={styles.avatar}>
+          <View style={styles.avatar} aria-hidden>
             <AppText variant="caption" style={styles.semibold}>
               {author.initials}
             </AppText>
@@ -76,7 +75,7 @@ export function WorkoutCard({
       </View>
 
       {photoUri ? (
-        <Image
+        <Picture
           source={{ uri: photoUri }}
           style={styles.photo}
           contentFit="cover"
@@ -106,7 +105,7 @@ export function WorkoutCard({
 
   if (!footer) {
     return (
-      <Card onPress={onPress} style={styles.card} accessibilityLabel={title}>
+      <Card onPress={onPress} style={styles.card}>
         {body}
       </Card>
     );
@@ -119,7 +118,6 @@ export function WorkoutCard({
         onPress={onPress}
         disabled={!onPress}
         accessibilityRole={onPress ? "button" : undefined}
-        accessibilityLabel={title}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.7 }]}
       >
         {body}

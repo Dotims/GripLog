@@ -20,6 +20,7 @@ export function TextField({ label, style, ...props }: TextFieldProps) {
         placeholderTextColor={Colors.muted}
         selectionColor={Colors.accent}
         keyboardAppearance="dark"
+        accessibilityLabel={label}
         {...props}
         style={[styles.input, props.multiline && styles.multiline, style]}
       />

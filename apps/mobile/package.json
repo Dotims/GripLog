@@ -12,7 +12,8 @@
     "typecheck": "node scripts/typegen.mjs && tsc --noEmit",
     "test": "jest",
     "export:pages": "EXPO_PUBLIC_DEMO=1 EXPO_PUBLIC_STATIC_HOST=1 EXPO_BASE_URL=/GripLog expo export --platform web --clear --output-dir dist && cp dist/index.html dist/404.html",
-    "check:pages": "node scripts/static-demo-check.mjs dist /GripLog"
+    "check:pages": "node scripts/static-demo-check.mjs dist /GripLog",
+    "check:a11y": "node scripts/accessibility-check.mjs dist /GripLog"
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.12",
@@ -67,6 +68,7 @@
     "@types/node": "^24.19.2",
     "@types/react": "~19.2.4",
     "@types/sql.js": "^1.4.11",
+    "axe-core": "^4.14.1",
     "babel-plugin-inline-import": "^3.0.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",

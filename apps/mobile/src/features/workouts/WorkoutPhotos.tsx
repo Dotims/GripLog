@@ -1,10 +1,9 @@
-import { Image } from "expo-image";
 import { ImagePlus } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
-import { AppText, OptionsSheet } from "@/components/ui";
+import { AppText, OptionsSheet, Picture } from "@/components/ui";
 import { Colors, Radii, Spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { workoutPhotos } from "@/db/schema";
@@ -58,14 +57,14 @@ export function WorkoutPhotos({ workoutId }: { workoutId: string }) {
               accessibilityRole="imagebutton"
               accessibilityLabel="Workout photo"
             >
-              <Image source={{ uri: photo.uri }} style={styles.tile} contentFit="cover" />
+              <Picture source={{ uri: photo.uri }} style={styles.tile} contentFit="cover" />
             </Pressable>
           </Animated.View>
         ))}
         <Pressable
           onPress={() => setAdding(true)}
           accessibilityRole="button"
-          accessibilityLabel="Add a photo"
+          accessibilityLabel="Add photo"
           style={({ pressed }) => [styles.tile, styles.add, pressed && styles.pressed]}
         >
           <ImagePlus color={Colors.muted} size={22} strokeWidth={1.8} />
