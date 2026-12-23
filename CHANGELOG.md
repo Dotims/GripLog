@@ -23,6 +23,8 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 
 ### Changed
 
+- **The phone app's look.** The accent colour marks the main action of a screen and the one current thing, where it used to do 8 jobs. Sections sit on the background instead of in cards, confirmations are a sheet inside the app instead of the system alert, and a routine exercise reads as one sentence.
+- **The recording and the screenshots** in the README are new, taken from the browser build on the demo's sample data.
 - The web app is rewritten in Next.js with Tailwind: the dashboard as before, plus server-rendered public pages, component tests and a Playwright suite with accessibility checks.
 - Demo athletes have half a year of history instead of a few sessions, so their public pages and the Friends feed look lived in.
 - Sync keeps reading from an account that takes no uploads, and says that what you log stays on the device.
