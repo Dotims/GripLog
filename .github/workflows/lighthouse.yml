@@ -1,0 +1,91 @@
+name: Lighthouse
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**", "design/**", "chore/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run that is still going.
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: Lighthouse against a seeded production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # A throwaway Postgres: the API migrates it on start and the seeder fills it.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: griplog
+          POSTGRES_PASSWORD: griplog
+          POSTGRES_DB: griplog_lighthouse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U griplog"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+    # Values for this job only. The API listens on 3000 and the web app on 3001, their defaults.
+    env:
+      DATABASE_URL: postgres://griplog:griplog@localhost:5432/griplog_lighthouse
+      BETTER_AUTH_SECRET: lighthouse-only-secret-not-used-anywhere-else-0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+      CORS_ORIGINS: http://localhost:3001
+      DEMO_EMAIL: demo@griplog.dev
+      SEED_TOKEN: lighthouse-only-seed-token-not-used-anywhere-else
+      API_URL: http://localhost:3000
+      SITE_URL: http://localhost:3001
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Next keeps its compiler cache here. A hit only makes the build shorter.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/web/src/**', 'packages/core/src/**') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Build the web app
+        run: npm run build -w @griplog/web
+
+      - name: Start the API and the web app
+        run: |
+          npm run start -w @griplog/api > api.log 2>&1 &
+          npm run start -w @griplog/web > web.log 2>&1 &
+          timeout 120 sh -c 'until curl -sf -o /dev/null http://localhost:3000/health && curl -sf -o /dev/null http://localhost:3001/login; do sleep 1; done'
+
+      - name: Seed the demo account and three public athletes
+        run: npm run db:seed-demo -w @griplog/api -- --url http://localhost:3000
+
+      # The runner image ships Chrome, which is the browser Lighthouse drives.
+      - name: Run Lighthouse
+        run: npm run lighthouse -w @griplog/web
+
+      - name: Show the server logs
+        if: failure()
+        run: tail -n 100 api.log web.log
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-report
+          path: apps/web/lighthouse-report
+          retention-days: 7
