@@ -17,12 +17,13 @@ const PASSWORD = "griplog-demo-2026";
 /** [exercise id, sets as "weight x reps"], a weight of 0 is bodyweight. */
 type Lift = [string, string[]];
 type Session = { title: string; daysAgo: number; hour: number; minutes: number; lifts: Lift[] };
-type Athlete = { name: string; email: string; sessions: Session[] };
+type Athlete = { name: string; email: string; handle: string; sessions: Session[] };
 
 const ATHLETES: Athlete[] = [
   {
     name: "Ola Kowalska",
     email: "ola@griplog.dev",
+    handle: "ola",
     sessions: [
       {
         title: "Lower A",
@@ -52,6 +53,7 @@ const ATHLETES: Athlete[] = [
   {
     name: "Kuba Nowak",
     email: "kuba@griplog.dev",
+    handle: "kuba",
     sessions: [
       {
         title: "Push",
@@ -82,6 +84,7 @@ const ATHLETES: Athlete[] = [
   {
     name: "Marta Zielińska",
     email: "marta@griplog.dev",
+    handle: "marta",
     sessions: [
       {
         title: "Full body",
@@ -200,6 +203,19 @@ try {
     });
     if (!pushed.ok) throw new Error(`Sync failed for ${athlete.email}: ${await pushed.text()}`);
 
+    // Demo athletes opt in to a public page, so /u/<handle> has something to show.
+    const published = await app.request("/graphql", {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query: `mutation ($handle: String!) { updatePublicProfile(handle: $handle, isPublic: true) { handle } }`,
+        variables: { handle: athlete.handle },
+      }),
+    });
+    const { errors } = (await published.json()) as { errors?: { message: string }[] };
+    if (errors?.length)
+      throw new Error(`Could not publish ${athlete.email}: ${errors[0]!.message}`);
+
     if (follower) {
       const [row] = await db.select().from(user).where(eq(user.email, athlete.email));
       const exists = await db
@@ -209,7 +225,9 @@ try {
       if (exists.length === 0)
         await db.insert(follows).values({ followerId: follower.id, followeeId: row!.id });
     }
-    console.log(`${athlete.name}: ${athlete.sessions.length} workouts`);
+    console.log(
+      `${athlete.name}: ${athlete.sessions.length} workouts, public at /u/${athlete.handle}`,
+    );
   }
   console.log(`Demo accounts share the password ${PASSWORD}`);
 } finally {
