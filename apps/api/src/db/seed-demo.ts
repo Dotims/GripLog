@@ -110,7 +110,9 @@ const ATHLETES: Athlete[] = [
 
 /** A UUID derived from a name, so every run writes the same rows. */
 function stableId(...parts: (string | number)[]): string {
-  const hex = createHash("sha256").update(parts.join("/")).digest("hex");
+  // Keyed on a deployment: the script is public, and an id anyone can work out can be taken first.
+  const digest = url && seedToken ? createHmac("sha256", seedToken) : createHash("sha256");
+  const hex = digest.update(parts.join("/")).digest("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
@@ -359,6 +361,18 @@ const follow = (login: Login, userId: string) =>
     `,
     { userId },
   );
+const unfollow = (login: Login, userId: string) =>
+  graphql(
+    login,
+    `
+      mutation ($userId: ID!) {
+        unfollow(userId: $userId) {
+          id
+        }
+      }
+    `,
+    { userId },
+  );
 const like = (login: Login, workoutId: string, on = true) =>
   graphql(
     login,
@@ -390,6 +404,14 @@ async function likedInFeed(login: Login): Promise<string[]> {
     if (!feed.nextCursor) return liked;
     after = feed.nextCursor;
   }
+}
+
+/** Rows the account still has on the server but the script no longer writes, as deletions. */
+function gone<Row extends { id: string }>(stored: Row[], current: { id: string }[], stamp: string) {
+  const ids = new Set(current.map((row) => row.id));
+  return stored
+    .filter((row) => !ids.has(row.id))
+    .map((row) => ({ ...row, updatedAt: stamp, deletedAt: stamp }));
 }
 
 /** Every workout and routine the account has on the server, tombstones left out. */
@@ -454,14 +476,8 @@ async function seedDemoAccount(login: Login, now: Date, athletes: Login[]) {
 
   // What the generator no longer has (a week that rolled out of the year) is deleted.
   const stored = await storedRows(login);
-  const gone = <Row extends { id: string }>(rows: Row[], current: { id: string }[]) => {
-    const ids = new Set(current.map((row) => row.id));
-    return rows
-      .filter((row) => !ids.has(row.id))
-      .map((row) => ({ ...row, updatedAt: stamp, deletedAt: stamp }));
-  };
-  const staleWorkouts = gone(stored.workouts, workouts);
-  const staleRoutines = gone(stored.routines, routines);
+  const staleWorkouts = gone(stored.workouts, workouts, stamp);
+  const staleRoutines = gone(stored.routines, routines, stamp);
 
   const { firstName, lastName, bio } = history.profile;
   await push(login, [
@@ -483,6 +499,22 @@ async function seedDemoAccount(login: Login, now: Date, athletes: Login[]) {
   ]);
   await publish(login, DEMO.handle);
 
+  // The account follows the athletes and nobody else, whatever state it was left in.
+  const { following } = await graphql<{ following: { id: string }[] }>(
+    login,
+    `
+      query {
+        following {
+          id
+        }
+      }
+    `,
+    {},
+  );
+  const expected = new Set(athletes.map((athlete) => athlete.id));
+  const strangers = following.filter((followed) => !expected.has(followed.id));
+  for (const stranger of strangers) await unfollow(login, stranger.id);
+
   const latest = workouts.slice(-3).map((workout) => workout.id);
   for (const [index, athlete] of athletes.entries()) {
     await follow(login, athlete.id);
@@ -497,6 +529,7 @@ async function seedDemoAccount(login: Login, now: Date, athletes: Login[]) {
     workouts: workouts.length,
     removed: staleWorkouts.length + staleRoutines.length,
     likesCleared: visitorLikes.length,
+    unfollowed: strangers.length,
   };
 }
 
@@ -517,9 +550,11 @@ try {
         }
       });
     }
+    // Sessions the script no longer writes, such as those of a run with other ids, are deleted.
+    const stale = gone((await storedRows(login)).workouts, workouts, now.toISOString());
     await push(
       login,
-      workouts.map((data) => ({
+      [...workouts, ...stale].map((data) => ({
         changeId: stableId(athlete.email, data.id, now.toISOString()),
         entity: "workout",
         data,
@@ -537,7 +572,7 @@ try {
   const demo = await seedDemoAccount(demoLogin, now, athletes);
   console.log(
     `${DEMO.name} (${DEMO.email}): ${demo.workouts} workouts, ${demo.removed} removed, ` +
-      `${demo.likesCleared} likes cleared, public at /u/${DEMO.handle}`,
+      `${demo.likesCleared} likes cleared, ${demo.unfollowed} unfollowed, public at /u/${DEMO.handle}`,
   );
 
   if (local && followerEmail) {
