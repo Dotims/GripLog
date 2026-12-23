@@ -124,6 +124,26 @@ The training rules (1RM estimates, progression, records, goals), the Hevy parser
 - Jest and React Native Testing Library cover the repositories (real migrations on sql.js), the Zustand stores, the sync engine and components.
 - Maestro flows in `apps/mobile/e2e` log a workout and create a routine.
 - GitHub Actions runs format, lint, typecheck and every test suite on each push and pull request.
+- A second CI job builds the API's container image with `docker compose`, signs up and reads through the running container. Then it runs the same image under the AWS Lambda runtime emulator, on a read-only filesystem, and sends it the events API Gateway sends. The image that gets deployed is the image that was tested, in the way it will run.
+- The AWS infrastructure is code too, and its templates are unit-tested without an AWS account: what the CDN may cache, which paths reach the API, what each deploy role is allowed to do.
+- A third workflow builds an installable Android APK with Gradle, without a build service.
+
+### Security
+
+The API is meant to be reachable by anyone, so it is built to be scanned and guessed at.
+
+- Rate limits in three places: the gateway caps the whole API, the server counts per address and per account, and sign-in attempts are counted in the database so the count holds across every running copy. [Why three](docs/decisions/0008-rate-limits-in-three-places.md).
+- GraphQL has limits on depth, cost and aliases. Request bodies are capped, and new accounts are capped per day.
+- Every write checks who owns the row. An id made up by a client cannot overwrite someone else's data, and tests try.
+- The demo is one shared account that the server treats as read-only, entered with one request and no password, so there is nothing to leak or to change. [How it works](docs/decisions/0005-shared-read-only-demo-account.md).
+- A deployment answers only through its CDN, and GitHub deploys with short-lived roles instead of stored keys.
+- Dependabot and CodeQL watch the dependencies and the code. To report a problem, see [SECURITY.md](SECURITY.md).
+
+### Deployment
+
+`infra/` describes the hosted demo as AWS CDK code: the API as a container on Lambda, Postgres on RDS in a private network, the phone app's browser build on S3, and CloudFront in front of all of it on one domain. A push to `main` that passes CI is deployed by GitHub Actions, and a nightly job puts the demo data back. [infra/README.md](infra/README.md) has the setup, the cost and the options.
+
+The choices behind this and the rest of the project are written down as short [decision records](docs/decisions/README.md).
 
 ## Tech stack
 
@@ -135,7 +155,8 @@ The training rules (1RM estimates, progression, records, goals), the Hevy parser
 | API        | Hono, Better Auth, Drizzle on PostgreSQL 17, zod, GraphQL Yoga, Pothos, DataLoader                                                              |
 | Web        | Vite, React 19, TanStack Router, TanStack Query                                                                                                 |
 | AI coach   | Model Context Protocol TypeScript SDK                                                                                                           |
-| Quality    | TypeScript strict, ESLint, Prettier, Vitest, Jest, React Native Testing Library, Maestro, GitHub Actions                                        |
+| Cloud      | AWS CDK (TypeScript): Lambda containers, API Gateway, CloudFront, S3, RDS, Secrets Manager; Docker; GitHub Actions with OIDC                    |
+| Quality    | TypeScript strict, ESLint, Prettier, Vitest, Jest, React Native Testing Library, Maestro, GitHub Actions, Dependabot, CodeQL                    |
 
 ## Repository layout
 
@@ -148,6 +169,9 @@ apps/
 packages/
   core/        Training rules, Hevy importer, sync contract (zod)
   catalogue/   Exercise catalogue shared by the app and the API
+infra/         AWS infrastructure as CDK code, with its deploy scripts
+docs/
+  decisions/   Short records of the choices that shaped the project
 ```
 
 ## Getting started
@@ -161,7 +185,13 @@ npm install
 docker compose up -d                      # Postgres on localhost:5440
 cp apps/api/.env.example apps/api/.env    # set BETTER_AUTH_SECRET
 npm run dev -w @griplog/api               # API on http://localhost:3000
-npm run db:seed-demo -w @griplog/api      # optional: three demo friends with recent workouts
+npm run db:seed-demo -w @griplog/api      # optional: a demo account with a year of training, and three athletes it follows
+```
+
+Or the whole backend in containers, built from the Dockerfile that is deployed:
+
+```bash
+docker compose up --build                 # Postgres and the API on http://localhost:3000
 ```
 
 ### Mobile
@@ -172,6 +202,8 @@ Install Expo Go (SDK 57) on your phone, then:
 cp apps/mobile/.env.example apps/mobile/.env   # EXPO_PUBLIC_API_URL=http://<your LAN IP>:3000
 npm run mobile                                  # scan the QR code with the camera
 ```
+
+The app also runs in a browser, with SQLite compiled to WebAssembly. `EXPO_PUBLIC_DEMO=1 npm run web -w @griplog/mobile` opens it with a year of generated training, which is what the hosted demo shows. It needs Chrome, Edge or Firefox; Safari cannot run it yet.
 
 The app works without the API; an account only adds sync and the social feed. To bring your history over, export your workouts from Hevy (Profile, Settings, Export & Import Data, Export Workouts) and open Import from Hevy in the app.
 
@@ -208,8 +240,8 @@ npm test            # API tests expect the Postgres from docker compose
 
 ## Not done yet
 
-- EAS builds and an iOS Live Activity for the rest timer
-- A hosted API and web dashboard
+- A public address for the hosted demo: the infrastructure and the deploy pipeline are in `infra/`
+- A store release and an iOS Live Activity for the rest timer
 - Coach chat inside the app, on top of the MCP tools
 
 ## Credits
