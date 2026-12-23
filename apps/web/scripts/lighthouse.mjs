@@ -15,10 +15,24 @@ const reportDir = path.join(
   "lighthouse-report",
 );
 
+const RECORDING_ATTEMPTS = 3;
+
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-/** One load in a browser of its own: no cache and no cookies from the run before. */
+/** Lighthouse sometimes loses the trace of a load. That is a failed recording, not a slow page. */
 async function load(url) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await loadOnce(url);
+    } catch (error) {
+      if (attempt === RECORDING_ATTEMPTS) throw error;
+      console.warn(`${error.message} Loading it again.`);
+    }
+  }
+}
+
+/** One load in a browser of its own: no cache and no cookies from the run before. */
+async function loadOnce(url) {
   const chrome = await chromeLauncher.launch({
     chromeFlags: ["--headless", "--no-sandbox", "--disable-dev-shm-usage"],
   });
