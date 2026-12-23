@@ -11,7 +11,7 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ChevronRight, Trophy } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { LineChart } from "@/components/charts/LineChart";
 import { AppText, Screen, SectionLabel, SegmentedControl } from "@/components/ui";
@@ -20,6 +20,8 @@ import { animationUrl } from "@/features/exercises/catalogue";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 import { useExercise, useExerciseHistory, useExerciseRecords } from "@/features/exercises/hooks";
 import { MuscleMap } from "@/features/muscles/MuscleMap";
+import { PlateBar } from "@/features/plates/PlateBar";
+import { describeLoad, plateLoad } from "@/features/plates/plates";
 import { musclesWorked } from "@/features/muscles/muscles";
 import { groupSessions, sessionScore, toProgressionSessions } from "@/features/exercises/sessions";
 import { usePreferences } from "@/features/profile/PreferencesProvider";
@@ -46,6 +48,7 @@ export default function ExerciseDetailScreen() {
   const history = useExerciseHistory(id);
   const records = useExerciseRecords(id);
   const [tab, setTab] = useState<Tab>("summary");
+  const { width } = useWindowDimensions();
 
   if (!exercise) {
     return (
@@ -88,6 +91,12 @@ export default function ExerciseDetailScreen() {
   const suggestion =
     exercise.trackingType === "weight_reps"
       ? suggestNextSession(toProgressionSessions(sessions))
+      : null;
+
+  // A barbell lift shows the bar loaded for the suggested weight.
+  const nextLoad =
+    exercise.equipment === "barbell" && suggestion?.weightKg
+      ? plateLoad(toDisplayWeight(suggestion.weightKg, unit), unit)
       : null;
 
   const facts = [
@@ -136,6 +145,19 @@ export default function ExerciseDetailScreen() {
                 </AppText>
                 <AppText color={Colors.muted}>{suggestion.reason}</AppText>
               </View>
+              {nextLoad ? (
+                <View style={styles.bar}>
+                  <PlateBar
+                    load={nextLoad}
+                    unit={unit}
+                    height={52}
+                    width={width - Spacing.gutter * 2}
+                  />
+                  <AppText variant="label" color={Colors.muted}>
+                    {describeLoad(nextLoad, unit, { bar: true })}
+                  </AppText>
+                </View>
+              ) : null}
             </View>
           ) : null}
 
@@ -291,6 +313,10 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: Spacing.md,
+  },
+  bar: {
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
   },
   record: {
     flexDirection: "row",

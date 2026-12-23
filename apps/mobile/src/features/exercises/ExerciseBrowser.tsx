@@ -10,7 +10,7 @@ import { COMMON_EXERCISE_IDS } from "@/features/import/hevy-exercise-map";
 import { animationUrl, MUSCLE_GROUPS } from "./catalogue";
 import { ExerciseRow } from "./ExerciseRow";
 import { filterExercises, libraryExercises, sortByUsage } from "./filter";
-import { useExercises, useExerciseUsage } from "./hooks";
+import { useExercises, useExerciseTrends, useExerciseUsage } from "./hooks";
 import type { ExerciseListItem } from "./repository";
 
 type ExerciseBrowserProps = {
@@ -27,6 +27,7 @@ export function ExerciseBrowser({
   bottomInset = 0,
 }: ExerciseBrowserProps) {
   const usage = useExerciseUsage();
+  const trends = useExerciseTrends();
   const exercises = libraryExercises(
     useExercises(),
     usage,
@@ -105,6 +106,8 @@ export function ExerciseBrowser({
             onPress={() => onSelect(item)}
             selected={selectedIds?.has(item.id)}
             uses={usage.get(item.id)}
+            // The picker ticks rows; the trend belongs to the library list.
+            trend={selectedIds ? undefined : trends.get(item.id)}
           />
         </Appear>
       )}

@@ -21,6 +21,7 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 - **Storybook for the web components**, with a CI check that every story renders and passes axe.
 - **Decision records** in `docs/decisions/`.
 - **An accessibility walk in CI for the phone app**: axe checks 17 screens of the browser build against WCAG 2.2 levels A and AA. It runs on pull requests too.
+- **The loaded bar and trend lines** in the phone app. Barbell lifts get a drawing of the bar with the plates of one side, for the set about to be done and for the suggested next weight. In the exercise library a small line beside each exercise shows its last 12 sessions.
 
 ### Changed
 

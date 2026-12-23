@@ -46,6 +46,7 @@ The recording and the screenshots come from the browser build, on the sample yea
 - A front and back body map of the muscles each workout trained, also used as its thumbnail.
 - Photos on workouts, from the camera or the library. They stay on the phone and fill the profile cover; without photos the cover shows the days you trained.
 - A suggestion for the next session of each lift: double progression, and a 10 % deload after three sessions without a new best estimated 1RM.
+- A drawing of the loaded barbell with the plates per side, and in the library a trend line of the last 12 sessions beside each exercise.
 - Import of a Hevy CSV export with a review step. Running it again skips the workouts that are already there.
 - Sounds, which can be turned off: a tick per set, a bell when rest is over and a chime when a workout is saved.
 

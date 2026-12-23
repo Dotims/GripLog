@@ -61,5 +61,8 @@ describe("describing a load", () => {
     expect(describeLoad(plateLoad(81, "kg")!, "kg")).toBe("25, 5 per side · 80 kg in total");
     expect(describeLoad(plateLoad(21, "kg")!, "kg")).toBe("Empty 20 kg bar");
     expect(describeLoad(plateLoad(135, "lb")!, "lb")).toBe("45 per side");
+    expect(describeLoad(plateLoad(140, "kg")!, "kg", { bar: true })).toBe(
+      "2 × 25, 10 per side · 20 kg bar",
+    );
   });
 });

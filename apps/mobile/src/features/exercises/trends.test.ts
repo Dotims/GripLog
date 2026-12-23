@@ -1,4 +1,4 @@
-import { exerciseTrends, TREND_SESSIONS, type TrendRow } from "./trends";
+import { exerciseTrends, TREND_SESSIONS, trendWord, type TrendRow } from "./trends";
 
 const set = (
   exerciseId: string,
@@ -61,5 +61,13 @@ describe("exerciseTrends", () => {
     expect(trend).toHaveLength(TREND_SESSIONS);
     expect(trend.at(0)).toBe(53);
     expect(trend.at(-1)).toBe(50 + TREND_SESSIONS + 2);
+  });
+});
+
+describe("trendWord", () => {
+  it("compares the newest session with the oldest one charted", () => {
+    expect(trendWord([80, 70, 85])).toBe("trending up");
+    expect(trendWord([80, 90, 75])).toBe("trending down");
+    expect(trendWord([80, 90, 80])).toBe("holding steady");
   });
 });

@@ -44,3 +44,9 @@ export function exerciseTrends(rows: readonly TrendRow[]): Map<string, number[]>
   }
   return trends;
 }
+
+/** The trend in a word, for screen readers: the newest session against the oldest one charted. */
+export function trendWord(trend: readonly number[]): string {
+  const change = (trend.at(-1) ?? 0) - (trend[0] ?? 0);
+  return change > 0 ? "trending up" : change < 0 ? "trending down" : "holding steady";
+}

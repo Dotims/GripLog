@@ -59,8 +59,17 @@ export function plateList(perSide: readonly number[]): string {
 }
 
 /** One line beside the drawing: what goes on each end, and the total when the target cannot be made. */
-export function describeLoad(load: PlateLoad, unit: WeightUnit): string {
+export function describeLoad(
+  load: PlateLoad,
+  unit: WeightUnit,
+  options: { bar?: boolean } = {},
+): string {
   if (load.perSide.length === 0) return `Empty ${load.bar} ${unit} bar`;
-  const plates = `${plateList(load.perSide)} per side`;
-  return load.short > 0 ? `${plates} · ${load.loaded} ${unit} in total` : plates;
+  return [
+    `${plateList(load.perSide)} per side`,
+    options.bar ? `${load.bar} ${unit} bar` : null,
+    load.short > 0 ? `${load.loaded} ${unit} in total` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
