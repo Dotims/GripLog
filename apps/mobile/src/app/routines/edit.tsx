@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ChevronLeft, ClipboardList, Plus } from "lucide-react-native";
+import { ChevronLeft, Plus } from "lucide-react-native";
 import { useEffect } from "react";
 import { BackHandler, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -107,7 +107,6 @@ export default function RoutineEditorScreen() {
 
         {exerciseIds.length === 0 ? (
           <EmptyState
-            icon={ClipboardList}
             title="No exercises yet"
             message="Add the lifts you do on this day. Set targets per set, rep ranges and supersets after."
           />

@@ -1,6 +1,6 @@
 import { formatNumber, toDisplayWeight, weeklyBuckets } from "@griplog/core";
 import { useRouter } from "expo-router";
-import { Dumbbell, Play, Settings, Upload, UserPlus } from "lucide-react-native";
+import { Play, Settings, Upload, UserPlus } from "lucide-react-native";
 import { useState, type ReactElement } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
@@ -9,27 +9,25 @@ import {
   Appear,
   AppText,
   Button,
-  Card,
   EmptyState,
   IconButton,
   Screen,
   ScreenHeader,
   SectionLabel,
   SegmentedControl,
-  Stat,
 } from "@/components/ui";
-import { Colors, Spacing } from "@/constants/theme";
+import { Colors, Spacing, tabular } from "@/constants/theme";
 import { useActiveWorkout } from "@/features/active-workout/use-active-workout";
 import { useStartWorkout } from "@/features/active-workout/use-start-workout";
 import { useWeeklyGoal } from "@/features/goals/hooks";
-import { WeekCard } from "@/features/goals/WeekCard";
+import { WeekGoal } from "@/features/goals/WeekGoal";
 import { useProfile } from "@/features/profile/hooks";
 import { usePreferences } from "@/features/profile/PreferencesProvider";
 import { FollowingFeed } from "@/features/social/FollowingFeed";
 import { useWorkouts } from "@/features/workouts/hooks";
 import { summariseWorkout } from "@/features/workouts/summary";
 import { WorkoutCard } from "@/features/workouts/WorkoutCard";
-import { formatShortDate, todayLabel } from "@/lib/dates";
+import { formatAxisDates, todayLabel } from "@/lib/dates";
 
 const PAGE_SIZE = 15;
 const CHART_WEEKS = 8;
@@ -57,7 +55,7 @@ export default function FeedScreen() {
   const header = (
     <View style={styles.header}>
       <ScreenHeader
-        eyebrow={todayLabel()}
+        subtitle={todayLabel()}
         title={profile?.firstName ? `${greeting()}, ${profile.firstName}` : "GripLog"}
         right={
           <>
@@ -100,6 +98,7 @@ function MyFeed({ header }: { header: ReactElement }) {
   );
   const thisWeek = weeks.at(-1);
   const average = weeks.reduce((sum, week) => sum + week.volumeKg, 0) / weeks.length;
+  const axis = formatAxisDates(weeks.map((week) => week.weekStart));
   const goal = useWeeklyGoal(workouts.map((w) => w.startedAt));
 
   return (
@@ -111,40 +110,45 @@ function MyFeed({ header }: { header: ReactElement }) {
       onEndReached={() => setVisible((count) => count + PAGE_SIZE)}
       onEndReachedThreshold={0.5}
       ListHeaderComponent={
-        <View style={styles.header}>
+        <View style={styles.sections}>
           {header}
 
-          <WeekCard goal={goal} onPress={() => router.push("/goals")} />
+          <WeekGoal goal={goal} onPress={() => router.push("/goals")} />
 
-          <Card style={styles.week}>
-            <AppText variant="caption" color={Colors.muted}>
-              Volume, last 8 weeks
-            </AppText>
-            <View style={styles.weekStats}>
-              <Stat
-                label="This week"
-                value={formatNumber(toDisplayWeight(thisWeek?.volumeKg ?? 0, unit), 0)}
-                unit={unit}
-              />
-              <Stat
-                label="Weekly average"
-                value={formatNumber(toDisplayWeight(average, unit), 0)}
-                unit={unit}
-              />
+          <View style={styles.section}>
+            <SectionLabel
+              right={
+                <AppText variant="label" color={Colors.muted}>
+                  Last {CHART_WEEKS} weeks
+                </AppText>
+              }
+            >
+              Volume
+            </SectionLabel>
+            <View>
+              <View style={styles.figure}>
+                <AppText variant="number">
+                  {formatNumber(toDisplayWeight(thisWeek?.volumeKg ?? 0, unit), 0)}
+                </AppText>
+                <AppText color={Colors.muted}>{unit} this week</AppText>
+              </View>
+              <AppText variant="label" color={Colors.muted} style={tabular}>
+                Weekly average {formatNumber(toDisplayWeight(average, unit), 0)} {unit}
+              </AppText>
             </View>
             <BarChart
-              height={96}
+              height={88}
               highlightKey={thisWeek?.weekStart.toISOString()}
-              data={weeks.map((week) => ({
+              data={weeks.map((week, index) => ({
                 key: week.weekStart.toISOString(),
-                label: formatShortDate(week.weekStart),
+                label: axis[index] ?? "",
                 value: week.volumeKg,
               }))}
             />
-          </Card>
+          </View>
 
           {hasActiveWorkout ? (
-            <Button label="Resume workout" icon={Play} size="lg" variant="dark" onPress={resume} />
+            <Button label="Resume workout" icon={Play} size="lg" onPress={resume} />
           ) : (
             <Button
               label="Start workout"
@@ -182,7 +186,6 @@ function MyFeed({ header }: { header: ReactElement }) {
       )}
       ListEmptyComponent={
         <EmptyState
-          icon={Dumbbell}
           title="No workouts yet"
           message="Log your first session, or bring your whole history over from Hevy."
           action={
@@ -197,7 +200,7 @@ function MyFeed({ header }: { header: ReactElement }) {
       }
       ListFooterComponent={
         visible < summaries.length ? (
-          <AppText variant="label" color={Colors.faint} align="center">
+          <AppText variant="label" color={Colors.muted} align="center">
             Loading more…
           </AppText>
         ) : null
@@ -208,19 +211,23 @@ function MyFeed({ header }: { header: ReactElement }) {
 
 const styles = StyleSheet.create({
   content: {
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.gutter,
+    paddingTop: Spacing.lg,
     paddingBottom: Spacing.xxl,
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   header: {
     gap: Spacing.lg,
   },
-  week: {
-    padding: Spacing.lg,
-    gap: Spacing.lg,
+  sections: {
+    gap: Spacing.xxl,
   },
-  weekStats: {
-    flexDirection: "row",
+  section: {
     gap: Spacing.md,
+  },
+  figure: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
   },
 });

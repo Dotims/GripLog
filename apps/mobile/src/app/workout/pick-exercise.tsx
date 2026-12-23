@@ -63,7 +63,6 @@ export default function PickExerciseScreen() {
             bottomInset={96}
             header={
               <ScreenHeader
-                eyebrow={target === "routine" ? "Routine" : "Workout"}
                 title="Add exercises"
                 right={<IconButton icon={X} label="Close" onPress={() => router.back()} />}
               />

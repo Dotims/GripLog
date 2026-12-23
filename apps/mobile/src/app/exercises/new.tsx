@@ -42,7 +42,6 @@ export default function NewExerciseScreen() {
   return (
     <Screen scroll sheet>
       <ScreenHeader
-        eyebrow="Custom"
         title="New exercise"
         right={<IconButton icon={X} label="Close" onPress={() => router.back()} />}
       />

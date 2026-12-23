@@ -1,6 +1,6 @@
 import { formatNumber, toDisplayWeight } from "@griplog/core";
 import { useRouter } from "expo-router";
-import { ChevronDown, Dumbbell, Plus, Trash2 } from "lucide-react-native";
+import { ChevronDown, Plus, Trash2 } from "lucide-react-native";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -62,7 +62,6 @@ export default function ActiveWorkoutScreen() {
       <Screen edges={["top", "bottom"]}>
         <View style={styles.empty}>
           <EmptyState
-            icon={Dumbbell}
             title="No workout running"
             message="Start one from the Workout tab."
             action={<Button label="Close" variant="secondary" onPress={() => router.back()} />}

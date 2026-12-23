@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   bar: {
     overflow: "hidden",
     backgroundColor: Colors.surfaceRaised,
-    borderRadius: Radii.card,
+    borderRadius: Radii.md,
     borderCurve: "continuous",
     borderWidth: 1,
     borderColor: Colors.hairline,

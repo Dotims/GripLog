@@ -10,7 +10,7 @@ type CardProps = {
   onPress?: () => void;
   onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
-  tone?: "surface" | "raised" | "accent" | "gold";
+  tone?: "surface" | "raised" | "gold";
   accessibilityLabel?: string;
   testID?: string;
 };
@@ -18,7 +18,6 @@ type CardProps = {
 const TONES = {
   surface: Colors.surface,
   raised: Colors.surfaceRaised,
-  accent: Colors.accent,
   gold: Colors.goldSoft,
 } as const;
 
@@ -58,7 +57,7 @@ export function Card({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Radii.card,
+    borderRadius: Radii.md,
     borderCurve: "continuous",
   },
 });

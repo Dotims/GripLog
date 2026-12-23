@@ -93,8 +93,7 @@ export default function ImportScreen() {
   return (
     <Screen scroll sheet>
       <ScreenHeader
-        eyebrow="Import"
-        title="From Hevy"
+        title="Import from Hevy"
         right={<IconButton icon={X} label="Close" onPress={() => router.back()} />}
       />
 

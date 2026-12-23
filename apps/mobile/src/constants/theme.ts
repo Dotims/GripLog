@@ -1,23 +1,27 @@
-// Red: actions and progress. Green: done. Gold: personal records. Everything else is grey.
+// Accent: the primary action and the one current thing. Green: a done set. Gold: a personal record.
+// Blue: the streak freeze. Error: destructive actions and validation. Everything else is grey.
 export const Colors = {
   background: "#0A0A0B",
   surface: "#141416",
   surfaceRaised: "#1C1C1F",
   surfaceAlt: "#26262A",
-  hairline: "rgba(255, 255, 255, 0.07)",
+  hairline: "rgba(255, 255, 255, 0.09)",
   text: "#F4F4F6",
   muted: "#9B9BA4",
+  /** Strokes, dividers and disabled glyphs. Too dim for text. */
   faint: "#5E5E66",
   accent: "#FF4757",
   accentPressed: "#E23E4D",
   accentSoft: "rgba(255, 71, 87, 0.14)",
-  accentInk: "#FFFFFF",
+  /** Text and icons on an accent fill. */
+  accentInk: "#0A0A0B",
   success: "#32D17A",
   successSoft: "rgba(50, 209, 122, 0.12)",
   /** Opaque, so it can animate to and from the card surface. */
   successRow: "#182B22",
   gold: "#F5C451",
   goldSoft: "rgba(245, 196, 81, 0.14)",
+  freeze: "#60A5FA",
   error: "#FF5A4F",
   overlay: "rgba(0, 0, 0, 0.6)",
   chartIdle: "#34343A",
@@ -44,14 +48,17 @@ export const Spacing = {
   sm: 8,
   md: 12,
   lg: 16,
+  /** Side margin of every screen. */
+  gutter: 20,
   xl: 24,
   xxl: 32,
 } as const;
 
+/** sm: inputs and thumbnails. md: surfaces and buttons. lg: sheets and dialogs. */
 export const Radii = {
-  sm: 10,
-  md: 14,
-  card: 20,
+  sm: 8,
+  md: 12,
+  lg: 16,
   pill: 999,
 } as const;
 

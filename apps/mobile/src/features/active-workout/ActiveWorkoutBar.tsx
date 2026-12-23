@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: 12,
     backgroundColor: Colors.surfaceRaised,
-    borderRadius: Radii.card,
+    borderRadius: Radii.md,
     borderCurve: "continuous",
     borderWidth: 1,
     borderColor: Colors.hairline,

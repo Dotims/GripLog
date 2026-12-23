@@ -30,6 +30,17 @@ export function todayLabel(now: Date = new Date()): string {
   return `${WEEKDAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
 }
 
+/** Labels under a chart of weeks: the month is named only where it starts. */
+export function formatAxisDates(dates: readonly Date[], dense = false): string[] {
+  return dates.map((date, index) => {
+    const previous = dates[index - 1];
+    const month = MONTHS[date.getMonth()]!;
+    const newMonth = !previous || previous.getMonth() !== date.getMonth();
+    if (dense) return newMonth ? month : "";
+    return newMonth ? `${date.getDate()} ${month}` : String(date.getDate());
+  });
+}
+
 /** Default title for a new workout, the way Hevy names them. */
 export function workoutTitleForNow(now: Date = new Date()): string {
   const hour = now.getHours();

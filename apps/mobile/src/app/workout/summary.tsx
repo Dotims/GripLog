@@ -11,7 +11,7 @@ import { Colors, Spacing, tabular } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { useLiftGoal, useWeeklyGoal } from "@/features/goals/hooks";
 import { LiftGoalCard } from "@/features/goals/LiftGoalCard";
-import { WeekCard } from "@/features/goals/WeekCard";
+import { WeekGoal } from "@/features/goals/WeekGoal";
 import { MuscleMap } from "@/features/muscles/MuscleMap";
 import { musclesWorked } from "@/features/muscles/muscles";
 import { usePreferences } from "@/features/profile/PreferencesProvider";
@@ -85,7 +85,7 @@ export default function WorkoutSummaryScreen() {
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(220)}>
-        <WeekCard goal={week} />
+        <WeekGoal goal={week} />
       </Animated.View>
 
       {workout.records.length > 0 ? (

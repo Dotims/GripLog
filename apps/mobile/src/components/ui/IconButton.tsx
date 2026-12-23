@@ -6,16 +6,16 @@ import { Colors, Radii } from "@/constants/theme";
 import { PressableScale } from "./PressableScale";
 
 const BACKGROUNDS = {
-  surface: { idle: Colors.surfaceRaised, pressed: Colors.surfaceAlt },
-  accent: { idle: Colors.accent, pressed: Colors.accentPressed },
   plain: { idle: "rgba(28, 28, 31, 0)", pressed: Colors.surfaceRaised },
+  // Only where the button sits on a picture and needs a backing.
+  surface: { idle: Colors.surfaceRaised, pressed: Colors.surfaceAlt },
 } as const;
 
 type IconButtonProps = {
   icon: LucideIcon;
   onPress: () => void;
   label: string;
-  tone?: "surface" | "accent" | "plain";
+  tone?: "plain" | "surface";
   size?: number;
   testID?: string;
 };
@@ -24,8 +24,8 @@ export function IconButton({
   icon: Icon,
   onPress,
   label,
-  tone = "surface",
-  size = 40,
+  tone = "plain",
+  size = 44,
   testID,
 }: IconButtonProps) {
   return (
@@ -34,16 +34,12 @@ export function IconButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={8}
+      hitSlop={size < 44 ? (44 - size) / 2 : 0}
       scaleTo={0.88}
       background={BACKGROUNDS[tone]}
       style={[styles.base, { width: size, height: size }]}
     >
-      <Icon
-        color={tone === "accent" ? Colors.accentInk : Colors.text}
-        size={Math.round(size * 0.48)}
-        strokeWidth={2}
-      />
+      <Icon color={Colors.text} size={Math.round(size * 0.5)} strokeWidth={2} />
     </PressableScale>
   );
 }

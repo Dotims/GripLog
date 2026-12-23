@@ -7,24 +7,26 @@ import { AppText } from "./AppText";
 
 type ScreenHeaderProps = {
   title: string;
-  eyebrow?: string;
+  subtitle?: string;
   right?: ReactNode;
 };
 
-export function ScreenHeader({ title, eyebrow, right }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, right }: ScreenHeaderProps) {
   return (
-    <View style={styles.row}>
-      <View style={styles.text}>
-        {eyebrow ? (
-          <AppText variant="caption" color={Colors.muted}>
-            {eyebrow}
-          </AppText>
-        ) : null}
-        <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit>
+    <View>
+      <View style={styles.row}>
+        <AppText
+          variant="display"
+          accessibilityRole="header"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.title}
+        >
           {title}
         </AppText>
+        {right ? <View style={styles.right}>{right}</View> : null}
       </View>
-      {right ? <View style={styles.right}>{right}</View> : null}
+      {subtitle ? <AppText color={Colors.muted}>{subtitle}</AppText> : null}
     </View>
   );
 }
@@ -32,17 +34,15 @@ export function ScreenHeader({ title, eyebrow, right }: ScreenHeaderProps) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    gap: Spacing.md,
+    alignItems: "center",
+    gap: Spacing.sm,
   },
-  text: {
+  title: {
     flex: 1,
-    gap: 4,
   },
+  // Icon buttons have their own padding: pull the last one back to the screen margin.
   right: {
     flexDirection: "row",
-    gap: Spacing.sm,
-    paddingBottom: 2,
+    marginRight: -10,
   },
 });

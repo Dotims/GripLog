@@ -8,14 +8,8 @@ const variants = StyleSheet.create({
   heading: { fontFamily: Fonts.semibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 22 },
   bold: { fontFamily: Fonts.semibold, fontSize: 15, lineHeight: 21 },
-  label: { fontFamily: Fonts.medium, fontSize: 13, lineHeight: 17, letterSpacing: 0.1 },
-  caption: {
-    fontFamily: Fonts.semibold,
-    fontSize: 11,
-    lineHeight: 14,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-  },
+  label: { fontFamily: Fonts.medium, fontSize: 13, lineHeight: 18 },
+  caption: { fontFamily: Fonts.medium, fontSize: 12, lineHeight: 16 },
   mono: { fontFamily: Fonts.medium, fontSize: 14, lineHeight: 19, ...tabular },
   number: { fontFamily: Fonts.bold, fontSize: 24, lineHeight: 29, letterSpacing: -0.5, ...tabular },
 });

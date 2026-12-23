@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { LogIn, UserCheck, UserPlus, Users } from "lucide-react-native";
+import { LogIn, UserCheck, UserPlus } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -75,7 +75,6 @@ export default function PeopleScreen() {
     return (
       <Screen scroll edges={[]}>
         <EmptyState
-          icon={Users}
           title="Sign in to find friends"
           message="Follow friends and see their workouts in your feed."
           action={

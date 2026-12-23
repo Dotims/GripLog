@@ -13,12 +13,10 @@ export default function ExercisesScreen() {
         onSelect={(exercise) => router.push(`/exercises/${encodeURIComponent(exercise.id)}`)}
         header={
           <ScreenHeader
-            eyebrow="Library"
             title="Exercises"
             right={
               <IconButton
                 icon={Plus}
-                tone="accent"
                 label="Create exercise"
                 onPress={() => router.push("/exercises/new")}
               />

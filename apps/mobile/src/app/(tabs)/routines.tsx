@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ClipboardList, Play, Plus, Upload } from "lucide-react-native";
+import { Play, Plus, Upload } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 
 import {
@@ -31,12 +31,12 @@ export default function WorkoutTab() {
 
   return (
     <Screen scroll>
-      <ScreenHeader eyebrow="Train" title="Workout" />
+      <ScreenHeader title="Workout" />
 
       <View style={styles.quickStart}>
         <SectionLabel>Quick start</SectionLabel>
         {hasActiveWorkout ? (
-          <Button label="Resume workout" icon={Play} size="lg" variant="dark" onPress={resume} />
+          <Button label="Resume workout" icon={Play} size="lg" onPress={resume} />
         ) : (
           <Button
             label="Start empty workout"
@@ -68,7 +68,6 @@ export default function WorkoutTab() {
 
       {routines.length === 0 ? (
         <EmptyState
-          icon={ClipboardList}
           title="No routines"
           message="Save the workouts you repeat as routines and start them in one tap."
         />

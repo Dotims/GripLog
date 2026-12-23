@@ -52,6 +52,7 @@ export function SegmentedControl<T extends string>({
               Haptics.selectionAsync().catch(() => {});
               onChange(option.value);
             }}
+            hitSlop={{ top: 3, bottom: 3 }}
             style={styles.segment}
           >
             <AppText
@@ -89,7 +90,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 9,
+    minHeight: 38,
+    paddingVertical: 8,
   },
   selectedText: {
     fontFamily: Fonts.semibold,

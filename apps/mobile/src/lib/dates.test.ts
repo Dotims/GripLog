@@ -1,4 +1,4 @@
-import { formatForecast, formatRelativeDay, workoutTitleForNow } from "./dates";
+import { formatAxisDates, formatForecast, formatRelativeDay, workoutTitleForNow } from "./dates";
 
 describe("formatRelativeDay", () => {
   const now = new Date(2026, 9, 21, 12, 0);
@@ -28,5 +28,27 @@ describe("formatForecast", () => {
     expect(formatForecast(new Date(2026, 9, 26), now)).toBe("in about 5 days · Oct 2026");
     expect(formatForecast(new Date(2026, 11, 2), now)).toBe("in about 6 weeks · Dec 2026");
     expect(formatForecast(new Date(2027, 3, 21), now)).toBe("in about 6 months · Apr 2027");
+  });
+});
+
+describe("formatAxisDates", () => {
+  const weeks = [new Date(2026, 10, 16), new Date(2026, 10, 23), new Date(2026, 10, 30)];
+
+  it("names the month where it starts and keeps the other labels to the day", () => {
+    expect(formatAxisDates([...weeks, new Date(2026, 11, 7)])).toEqual([
+      "16 Nov",
+      "23",
+      "30",
+      "7 Dec",
+    ]);
+  });
+
+  it("leaves only month names when the bars are dense", () => {
+    expect(formatAxisDates([...weeks, new Date(2026, 11, 7)], true)).toEqual([
+      "Nov",
+      "",
+      "",
+      "Dec",
+    ]);
   });
 });
