@@ -81,15 +81,32 @@ describe("demoHistory", () => {
     expect(week.thisWeek).toBe(2);
   });
 
+  it("keeps a session on its day when the weeks move on", () => {
+    const nextWeek = demoHistory(new Date(2026, 11, 30, 21, 0, 0));
+    const known = new Map(nextWeek.workouts.map((workout) => [workout.key, workout]));
+    const shared = history.workouts.filter((workout) => known.has(workout.key));
+
+    expect(shared.length).toBeGreaterThan(history.workouts.length * 0.9);
+    for (const workout of shared) {
+      expect(known.get(workout.key)).toMatchObject({
+        title: workout.title,
+        startedAt: workout.startedAt,
+        notes: workout.notes,
+      });
+    }
+  });
+
   it("has time off and missed sessions, like a real log", () => {
+    const starts = history.workouts.map((workout) => new Date(workout.startedAt).getTime());
+    const gaps = starts.slice(1).map((start, i) => (start - starts[i]!) / (24 * 3600 * 1000));
     const perWeek = new Map<string, number>();
     for (const workout of history.workouts) {
-      const weeksAgo = workout.key.split("-").at(-1)!;
-      perWeek.set(weeksAgo, (perWeek.get(weeksAgo) ?? 0) + 1);
+      const week = workout.key.split("-").at(-1)!;
+      perWeek.set(week, (perWeek.get(week) ?? 0) + 1);
     }
 
-    expect(perWeek.has("31")).toBe(false);
-    expect(perWeek.has("30")).toBe(false);
+    // Two weeks away show up as one gap of more than a fortnight.
+    expect(Math.max(...gaps)).toBeGreaterThan(14);
     expect([...perWeek.values()].some((count) => count < 4)).toBe(true);
   });
 

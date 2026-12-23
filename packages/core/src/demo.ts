@@ -15,7 +15,7 @@ export type DemoSet = {
 };
 
 export type DemoWorkout = {
-  /** Stable across runs for the same week and day; turn it into an id of your own. */
+  /** The same for one calendar day on every run; turn it into an id of your own. */
   key: string;
   title: string;
   notes: string | null;
@@ -467,17 +467,24 @@ function routineOf(day: Day): DemoRoutine {
   };
 }
 
+/** Weeks since 1970 of a local Monday, the same whatever the time zone or DST does to its midnight. */
+function weekNumber(monday: Date): number {
+  return Math.round(
+    Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate()) / (7 * 24 * 3600 * 1000),
+  );
+}
+
 export function demoHistory(
   now: Date = new Date(),
   weeks = DEMO_WEEKS,
   seed = 20261023,
 ): DemoHistory {
-  const rand = random(seed);
   const firstWeek = addWeeks(startOfWeek(now), -(weeks - 1));
   const workouts: DemoWorkout[] = [];
 
   for (let week = 0; week < weeks; week++) {
     const weekStart = addWeeks(firstWeek, week);
+    const calendarWeek = weekNumber(weekStart);
     const ago = weeks - 1 - week;
     const deload = ago % DELOAD_EVERY === DELOAD_PHASE;
     // The first sessions back after time off are lighter.
@@ -485,7 +492,8 @@ export function demoHistory(
     const recent = ago < 7;
 
     for (const day of DAYS) {
-      // Every roll is taken even for a skipped day, so one change never reshuffles the rest.
+      // A generator per calendar day: next Monday the same days get the same sessions again.
+      const rand = random(seed + calendarWeek * 7 + day.weekday);
       const skipped = rand() < 0.11;
       const form = 1 + (rand() - 0.5) * 0.03 - (rand() < 0.07 ? 0.04 : 0);
       const startOffset = Math.round((rand() - 0.5) * 50);
@@ -515,7 +523,7 @@ export function demoHistory(
       if (endedAt.getTime() > now.getTime()) continue;
 
       workouts.push({
-        key: `${day.key}-${ago}`,
+        key: `${day.key}-${calendarWeek}`,
         title: day.name,
         notes: note,
         startedAt: startedAt.toISOString(),
