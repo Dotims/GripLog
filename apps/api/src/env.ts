@@ -10,6 +10,15 @@ const schema = z.object({
     .string()
     .default("http://localhost:5173")
     .transform((value) => value.split(",").map((origin) => origin.trim())),
+  /** Email of the shared demo account. It can sign in, read, like and follow, nothing else. */
+  DEMO_EMAIL: z.email().optional(),
+  /** New accounts allowed per day, for a public deployment nobody moderates. */
+  SIGNUP_DAILY_CAP: z.coerce.number().int().min(0).optional(),
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /** Header the proxy in front of the API sets to the caller's address, e.g. cloudfront-viewer-address. */
+  CLIENT_IP_HEADER: z.string().min(1).optional(),
+  /** When set, only requests carrying it in x-origin-secret are served (the CDN adds it). */
+  ORIGIN_SECRET: z.string().min(24).optional(),
 });
 
 export type Env = z.infer<typeof schema>;

@@ -1,0 +1,280 @@
+import { parse } from "graphql";
+import { describe, expect, it } from "vitest";
+
+import { GRAPHQL_BODY_LIMIT } from "../src/app";
+import { isOpenToReadOnly } from "../src/graphql/read-only";
+import { change, setupTestApp, workout } from "./helpers";
+
+describe("response headers", () => {
+  const { app } = setupTestApp();
+
+  it("sends the hardening headers on every API response", async () => {
+    const response = await app.request("/sync/pull");
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(response.headers.get("strict-transport-security")).toContain("max-age=");
+  });
+});
+
+describe("rate limits", () => {
+  const { app, signUp } = setupTestApp({
+    rateLimits: {
+      perAddress: { max: 50, windowMs: 60_000 },
+      perUser: { max: 3, windowMs: 60_000 },
+    },
+  });
+
+  it("answers 429 with a retry time once a user is over the limit, and only for that user", async () => {
+    const ada = await signUp("ada@example.com");
+    const bob = await signUp("bob@example.com");
+
+    for (let i = 0; i < 3; i += 1) {
+      const response = await app.request("/sync/pull", { headers: ada.headers });
+      expect(response.status).toBe(200);
+    }
+    const blocked = await app.request("/sync/pull", { headers: ada.headers });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(blocked.headers.get("ratelimit-limit")).toBe("3");
+
+    const other = await app.request("/sync/pull", { headers: bob.headers });
+    expect(other.status).toBe(200);
+  });
+
+  const { app: strict } = setupTestApp({
+    rateLimits: {
+      perAddress: { max: 2, windowMs: 60_000 },
+      perUser: { max: 100, windowMs: 60_000 },
+    },
+    env: { CLIENT_IP_HEADER: "cloudfront-viewer-address" },
+  });
+  const { app: guarded, signUp: register } = setupTestApp({
+    authRateLimit: true,
+    env: { CLIENT_IP_HEADER: "cloudfront-viewer-address" },
+  });
+
+  it("limits callers by address before they are signed in", async () => {
+    const from = (address: string) => ({ headers: { "cloudfront-viewer-address": address } });
+
+    expect((await strict.request("/sync/pull", from("203.0.113.7:50123"))).status).toBe(401);
+    // Same host, another connection: the port must not open a fresh budget.
+    expect((await strict.request("/sync/pull", from("203.0.113.7:50999"))).status).toBe(401);
+    expect((await strict.request("/sync/pull", from("203.0.113.7:51000"))).status).toBe(429);
+    expect((await strict.request("/sync/pull", from("198.51.100.4:40000"))).status).toBe(401);
+    // The health check stays reachable for the platform.
+    expect((await strict.request("/health", from("203.0.113.7:51001"))).status).toBe(200);
+  });
+
+  it("slows down password guessing on sign-in, one address at a time", async () => {
+    await register("carol@example.com");
+    const attempt = (address: string) =>
+      guarded.request("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "cloudfront-viewer-address": address },
+        body: JSON.stringify({ email: "carol@example.com", password: "wrong-password" }),
+      });
+
+    const statuses: number[] = [];
+    // A new source port on every try, as a CDN reports it: still the same caller.
+    for (let i = 0; i < 6; i += 1) {
+      statuses.push((await attempt(`203.0.113.9:${50_000 + i}`)).status);
+    }
+
+    expect(statuses.slice(0, 5).every((status) => status === 401)).toBe(true);
+    expect(statuses[5]).toBe(429);
+    expect((await attempt("198.51.100.20:50000")).status).toBe(401);
+    expect((await attempt("[2001:db8:cafe:1::17]:50000")).status).toBe(401);
+  });
+
+  it("ignores an address header the deployment did not ask for", async () => {
+    const response = await strict.request("/sync/pull", {
+      headers: { "x-forwarded-for": "198.51.100.99", "x-client-address": "198.51.100.99" },
+    });
+
+    // Callers without the trusted header share one budget, whatever they claim to be.
+    expect([401, 429]).toContain(response.status);
+    const again = await strict.request("/sync/pull", {
+      headers: { "x-forwarded-for": "198.51.100.100" },
+    });
+    const third = await strict.request("/sync/pull", {
+      headers: { "x-forwarded-for": "198.51.100.101" },
+    });
+    expect([again.status, third.status]).toContain(429);
+  });
+});
+
+describe("origin secret", () => {
+  const secret = "only-the-cdn-knows-this-value";
+  const { app } = setupTestApp({ env: { ORIGIN_SECRET: secret } });
+
+  it("refuses requests that did not come through the CDN", async () => {
+    expect((await app.request("/sync/pull")).status).toBe(403);
+    const wrong = await app.request("/sync/pull", { headers: { "x-origin-secret": "guess" } });
+    expect(wrong.status).toBe(403);
+    const right = await app.request("/sync/pull", { headers: { "x-origin-secret": secret } });
+    expect(right.status).toBe(401);
+  });
+
+  it("keeps the health check open", async () => {
+    expect((await app.request("/health")).status).toBe(200);
+  });
+});
+
+describe("GraphQL limits", () => {
+  const { app, signUp } = setupTestApp();
+
+  async function gql(headers: Record<string, string>, query: string) {
+    const response = await app.request("/graphql", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ query }),
+    });
+    return {
+      status: response.status,
+      body: (await response.json()) as { data?: unknown; errors?: { message: string }[] },
+    };
+  }
+
+  it("rejects a query nested through the user and workout cycle", async () => {
+    const { headers } = await signUp("ada@example.com");
+    const cycle = (inner: string) => `workouts(first: 1) { items { user { ${inner} } } }`;
+    const query = `{ me { ${cycle(cycle(cycle("id")))} } }`;
+
+    const { body } = await gql(headers, query);
+
+    expect(body.data).toBeUndefined();
+    expect(body.errors?.[0]?.message).toMatch(/depth/i);
+  });
+
+  it("rejects one field aliased dozens of times", async () => {
+    const { headers } = await signUp("ada@example.com");
+    const aliases = Array.from({ length: 30 }, (_, i) => `a${i}: me { id }`).join(" ");
+
+    const { body } = await gql(headers, `{ ${aliases} }`);
+
+    expect(body.data).toBeUndefined();
+    expect(body.errors?.[0]?.message).toMatch(/alias/i);
+  });
+
+  it("still answers the queries the apps send", async () => {
+    const { headers } = await signUp("ada@example.com");
+
+    const { body } = await gql(
+      headers,
+      `{ feed(first: 10) { nextCursor items { id user { id name } exercises { name sets { id } } } } }`,
+    );
+
+    expect(body.errors).toBeUndefined();
+  });
+
+  it("refuses a request body far larger than any real query", async () => {
+    const { headers } = await signUp("ada@example.com");
+    const response = await app.request("/graphql", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ query: `{ me { id } } # ${"x".repeat(GRAPHQL_BODY_LIMIT)}` }),
+    });
+
+    expect(response.status).toBe(413);
+  });
+});
+
+describe("shared demo account", () => {
+  const DEMO = "demo@example.com";
+  const { app, signUp } = setupTestApp({ env: { DEMO_EMAIL: DEMO } });
+  const json = (body: unknown) => JSON.stringify(body);
+
+  it("cannot push changes, while other accounts can", async () => {
+    const demo = await signUp(DEMO);
+    const ada = await signUp("ada@example.com");
+    const push = (headers: Record<string, string>) =>
+      app.request("/sync/push", {
+        method: "POST",
+        headers,
+        body: json({ changes: [change(workout())] }),
+      });
+
+    const refused = await push(demo.headers);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: "The demo account is read-only" });
+    expect((await push(ada.headers)).status).toBe(200);
+    expect((await app.request("/sync/pull", { headers: demo.headers })).status).toBe(200);
+  });
+
+  it("cannot change its own password or name, so one visitor cannot lock out the next", async () => {
+    const demo = await signUp(DEMO);
+    const ada = await signUp("ada@example.com");
+    const changePassword = (headers: Record<string, string>) =>
+      app.request("/api/auth/change-password", {
+        method: "POST",
+        headers,
+        body: json({ currentPassword: "correct-horse-battery", newPassword: "another-password-1" }),
+      });
+
+    expect((await changePassword(demo.headers)).status).toBe(403);
+    const rename = await app.request("/api/auth/update-user", {
+      method: "POST",
+      headers: demo.headers,
+      body: json({ name: "Defaced" }),
+    });
+    expect(rename.status).toBe(403);
+    expect((await changePassword(ada.headers)).status).not.toBe(403);
+  });
+
+  it("can still like a workout", async () => {
+    const demo = await signUp(DEMO);
+    const ada = await signUp("ada@example.com");
+    const data = workout();
+    await app.request("/sync/push", {
+      method: "POST",
+      headers: ada.headers,
+      body: json({ changes: [change(data)] }),
+    });
+    await app.request("/graphql", {
+      method: "POST",
+      headers: demo.headers,
+      body: json({ query: `mutation { follow(userId: "${ada.userId}") { id } }` }),
+    });
+
+    const liked = await app.request("/graphql", {
+      method: "POST",
+      headers: demo.headers,
+      body: json({ query: `mutation { likeWorkout(workoutId: "${data.id}") { likedByMe } }` }),
+    });
+
+    expect(await liked.json()).toEqual({ data: { likeWorkout: { likedByMe: true } } });
+  });
+});
+
+describe("read-only GraphQL rule", () => {
+  it("lets queries and the listed toggles through and stops everything else", () => {
+    expect(isOpenToReadOnly(parse(`{ me { id } }`))).toBe(true);
+    expect(isOpenToReadOnly(parse(`mutation { likeWorkout(workoutId: "1") { id } }`))).toBe(true);
+    expect(isOpenToReadOnly(parse(`mutation { updateProfile(name: "x") { id } }`))).toBe(false);
+    expect(
+      isOpenToReadOnly(parse(`mutation { likeWorkout(workoutId: "1") { id } rename(to: "x") }`)),
+    ).toBe(false);
+    expect(isOpenToReadOnly(parse(`mutation { ... on Mutation { rename(to: "x") } }`))).toBe(false);
+  });
+});
+
+describe("sign-up cap", () => {
+  const { app } = setupTestApp({ env: { SIGNUP_DAILY_CAP: "2" } });
+  const register = (email: string) =>
+    app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: "correct-horse-battery", name: "Test" }),
+    });
+
+  it("closes sign-up once the day's accounts are used up", async () => {
+    expect((await register("one@example.com")).status).toBe(200);
+    expect((await register("two@example.com")).status).toBe(200);
+    const third = await register("three@example.com");
+
+    expect(third.status).toBe(429);
+    expect(((await third.json()) as { message: string }).message).toMatch(/demo account/);
+  });
+});

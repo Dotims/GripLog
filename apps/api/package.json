@@ -21,6 +21,10 @@
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.12",
+    "@escape.tech/graphql-armor-cost-limit": "^2.4.4",
+    "@escape.tech/graphql-armor-max-aliases": "^2.6.3",
+    "@escape.tech/graphql-armor-max-depth": "^2.4.3",
+    "@escape.tech/graphql-armor-max-tokens": "^2.5.2",
     "@griplog/catalogue": "*",
     "@griplog/core": "*",
     "@hono/node-server": "^2.1.5",

@@ -8,6 +8,8 @@ export type GraphQLContext = {
   db: Database;
   viewer: SessionUser;
   loaders: Loaders;
+  /** The shared demo account: it may read and toggle, never write text. */
+  readOnly: boolean;
 };
 
 export const builder = new SchemaBuilder<{

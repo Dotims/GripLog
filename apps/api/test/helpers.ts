@@ -3,15 +3,23 @@ import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach } from "vitest";
 
-import { createApp } from "../src/app";
+import { createApp, type RateLimits } from "../src/app";
 import { createAuth } from "../src/auth";
 import { createDatabase } from "../src/db/client";
 import { loadEnv } from "../src/env";
 
-export function setupTestApp() {
-  const env = loadEnv();
+type TestAppOptions = {
+  /** Off unless a test is about the limits themselves. */
+  rateLimits?: RateLimits | false;
+  authRateLimit?: boolean;
+  env?: Record<string, string>;
+};
+
+export function setupTestApp(options: TestAppOptions = {}) {
+  const env = loadEnv({ ...process.env, ...options.env });
   const { db, close } = createDatabase(env.DATABASE_URL);
-  const app = createApp({ db, auth: createAuth(db, env), env });
+  const auth = createAuth(db, env, { rateLimit: options.authRateLimit ?? false });
+  const app = createApp({ db, auth, env, rateLimits: options.rateLimits ?? false });
 
   beforeEach(async () => {
     await db.execute(sql`truncate table "user", applied_changes restart identity cascade`);
