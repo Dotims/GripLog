@@ -305,9 +305,16 @@ describe("demo ids", () => {
     const inside = workout();
     inside.exercises[0]!.sets[0]!.id = demoId("workout", "upper-a-9999", 0, 0);
 
+    const shouted = workout({ id: demoId("workout", "lower-a-9999").toUpperCase() });
+    const shoutedInside = workout();
+    shoutedInside.exercises[0]!.id = demoId("workout", "lower-a-9999", 0).toUpperCase();
+
     // Anyone can work the ids out from the public generator; the server keeps the range.
     expect((await push(app, mallory.headers, nextWeek)).skipped).toHaveLength(1);
     expect((await push(app, mallory.headers, inside)).skipped).toHaveLength(1);
+    // Upper case is the same UUID to the database, so it is the same id here.
+    expect((await push(app, mallory.headers, shouted)).skipped).toHaveLength(1);
+    expect((await push(app, mallory.headers, shoutedInside)).skipped).toHaveLength(1);
     expect((await push(app, mallory.headers, workout())).applied).toHaveLength(1);
 
     const seeded = await push(app, { ...demo.headers, "x-seed-token": SEED_TOKEN }, nextWeek);

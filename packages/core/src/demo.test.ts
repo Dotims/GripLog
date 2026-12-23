@@ -134,6 +134,7 @@ describe("demoHistory", () => {
     expect(ids.every((id) => z.uuid().safeParse(id).success)).toBe(true);
     // All in the range a server reserves for its demo account, where no random UUID will land.
     expect(ids.every(isDemoId)).toBe(true);
+    expect(isDemoId(ids[0]!.toUpperCase())).toBe(true);
     expect(isDemoId("3f1f8a2e-5b7c-4d0e-9a6b-2c8d4e1f7a90")).toBe(false);
     expect(demoHistory(NOW).workouts.map((workout) => workout.id)).toEqual(
       history.workouts.map((workout) => workout.id),

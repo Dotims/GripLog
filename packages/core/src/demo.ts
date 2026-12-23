@@ -373,7 +373,8 @@ const DELOAD_PHASE = 3;
 const DEMO_ID_PREFIX = "de300000-";
 
 export function isDemoId(id: string): boolean {
-  return id.startsWith(DEMO_ID_PREFIX);
+  // Databases compare UUIDs without regard to case, so this must too.
+  return id.toLowerCase().startsWith(DEMO_ID_PREFIX);
 }
 
 /** A UUID that follows from its parts: the phone and the server give one session one id. */
