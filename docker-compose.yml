@@ -20,6 +20,8 @@ services:
       retries: 20
 
   api:
+    # Named, so scripts can run the image that was just built.
+    image: griplog-api:local
     build:
       context: .
       dockerfile: apps/api/Dockerfile

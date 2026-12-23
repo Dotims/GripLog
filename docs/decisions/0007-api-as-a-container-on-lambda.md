@@ -17,6 +17,8 @@ The demo gets a handful of visits a day and should cost close to nothing while i
 
 The last one. `apps/api/Dockerfile` builds one image. `docker compose up` runs it on a laptop, CI boots it against Postgres, and Lambda runs it in production. The server contains no Lambda code.
 
+The price of "no Lambda code" is that nothing in the code base would notice if the image stopped working on Lambda. So CI also starts the image under the Lambda runtime emulator, with the filesystem read-only as it is there, and sends it API Gateway events: a cold start, a sign-up, a read with the new session (`infra/scripts/lambda-check.mjs`).
+
 ## What it costs
 
 - Cold starts. The first request after a quiet period waits for the container and for the migration check.

@@ -70,7 +70,7 @@ jobs:
           npm test
 
   container:
-    name: API image builds and boots
+    name: API image boots, in Docker and as a Lambda
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -92,6 +92,10 @@ jobs:
           test -n "$token"
           curl --fail --silent --show-error "$api/sync/pull" --header "Authorization: Bearer $token" \
             | jq --exit-status '.hasMore == false'
+
+      # No AWS account needed: the Lambda runtime emulator, a read-only filesystem, gateway events.
+      - name: Run the same image the way AWS Lambda runs it
+        run: node infra/scripts/lambda-check.mjs
 
       - name: Logs of the API, when something failed
         if: failure()
