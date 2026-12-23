@@ -16,7 +16,7 @@ Offline-first workout tracker for iOS and Android, with a sync API, a social fee
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ff3b47.svg)](LICENSE)
 
-<img src="docs/media/demo.gif" width="360" alt="GripLog on Android with a real training history: the weekly goal on the feed, the profile cover made from training days with a lift goal ring, a workout with the muscles it trained, and logging a routine through to its summary" />
+<img src="docs/media/demo.gif" width="360" alt="The GripLog phone app on the sample data of the live demo: the week and the volume chart on the home screen, the profile with a lift goal, a routine started, sets logged with the rest timer running, and the summary with a new record" />
 
 </div>
 
@@ -24,10 +24,10 @@ Offline-first workout tracker for iOS and Android, with a sync API, a social fee
 
 I log my own gym sessions in GripLog; it started as a replacement for Hevy. The app keeps everything in SQLite on the phone and works with no signal. An account adds sync through a Hono and Postgres API, a feed of friends' workouts over GraphQL and a web dashboard with progress charts. There is also an MCP server, so an assistant such as Claude can answer questions about your training using numbers from the same tested code the app runs.
 
-The recording and the screenshots show my real history: 163 workouts and about 3 250 sets imported from a Hevy export, captured in Expo Go on an Android emulator.
+The recording and the screenshots come from the browser build, on the sample year the live demo opens on. My own log in the app is 163 workouts and about 3 250 sets, imported from a Hevy export.
 
 <p align="center">
-  <img src="docs/media/screens.png" alt="Profile with the training map cover and lift goal ring, exercise detail with a next-session suggestion, an active workout with a superset and the rest timer, and a past workout with its muscle map" />
+  <img src="docs/media/screens.png" alt="Home with the week and the volume of the last 8 weeks, the profile with the training map cover and a lift goal ring, an active workout with the rest timer, and the summary of a finished workout with a new record and its muscle map" />
 </p>
 
 ## Features
