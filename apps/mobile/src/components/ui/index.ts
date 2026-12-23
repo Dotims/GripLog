@@ -3,6 +3,7 @@ export { Appear } from "./Appear";
 export { Button } from "./Button";
 export { Card } from "./Card";
 export { Chip } from "./Chip";
+export { DialogHost } from "./DialogHost";
 export { EmptyState } from "./EmptyState";
 export { Figures, type Figure } from "./Figures";
 export { IconButton } from "./IconButton";

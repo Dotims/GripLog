@@ -10,7 +10,7 @@ import { PressableScale } from "./PressableScale";
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "destructive";
   size?: "md" | "lg" | "sm";
   icon?: LucideIcon;
   loading?: boolean;
@@ -24,6 +24,8 @@ const VARIANTS = {
   secondary: { background: Colors.surfaceAlt, pressed: Colors.surfacePressed, ink: Colors.text },
   ghost: { background: "transparent", pressed: Colors.surfaceRaised, ink: Colors.muted },
   danger: { background: "transparent", pressed: Colors.surfaceRaised, ink: Colors.error },
+  // The confirm button of a dialog that deletes: a button, but never the colour of the primary one.
+  destructive: { background: Colors.surfaceAlt, pressed: Colors.surface, ink: Colors.error },
 } as const;
 
 // Minimum heights, so larger system text grows the button instead of being cut.

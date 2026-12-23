@@ -5,6 +5,7 @@ import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Colors, Radii, Spacing } from "@/constants/theme";
+import { holdDialogs } from "@/lib/dialog";
 
 import { AppText } from "./AppText";
 
@@ -34,6 +35,8 @@ export function OptionsSheet({ visible, title, options, onClose }: OptionsSheetP
     const timer = setTimeout(() => setMounted(false), CLOSE_MS);
     return () => clearTimeout(timer);
   }, [visible, mounted]);
+  // An option may ask for a dialog; it waits until this sheet has left the screen.
+  useEffect(() => (mounted ? holdDialogs() : undefined), [mounted]);
 
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>

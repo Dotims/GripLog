@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import "@/lib/show-in-phone-frame";
 
+import { DialogHost } from "@/components/ui";
 import { Colors, Fonts } from "@/constants/theme";
 import { DatabaseProvider } from "@/db/DatabaseProvider";
 import { startRestNotifications } from "@/features/active-workout/rest-notification";
@@ -58,6 +59,13 @@ function RootStack() {
   return (
     <Stack
       screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}
+      // Dialogs are drawn from the screen on top, so each screen carries a host.
+      screenLayout={({ children }) => (
+        <>
+          {children}
+          <DialogHost />
+        </>
+      )}
     >
       <Stack.Screen name="(tabs)" />
       <Stack.Screen
