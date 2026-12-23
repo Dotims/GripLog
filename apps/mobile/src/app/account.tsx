@@ -104,7 +104,7 @@ function SignInForm() {
 function SignedIn() {
   const db = useDatabase();
   const { user, signOut } = useSession();
-  const { status, lastSyncedAt, lastError } = useSyncState();
+  const { status, lastSyncedAt, lastError, readOnly } = useSyncState();
   const pending = useLiveQuery(() => pendingChangeCount(db), [syncOutbox]);
   const blocked = useLiveQuery(() => blockedChanges(db).length, [syncOutbox]);
 
@@ -142,6 +142,12 @@ function SignedIn() {
           {blocked} {blocked === 1 ? "change has" : "changes have"} values the server does not
           accept and {blocked === 1 ? "waits" : "wait"} until you edit{" "}
           {blocked === 1 ? "it" : "them"}.
+        </AppText>
+      ) : null}
+      {readOnly ? (
+        <AppText color={Colors.muted}>
+          This is the shared demo account. It can be read by everyone and changed by no one, so what
+          you log stays on this device.
         </AppText>
       ) : null}
       {status === "error" && lastError ? (

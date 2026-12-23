@@ -8,7 +8,7 @@ import { insertExercise, workoutInput } from "@/test/factories";
 import { createTestDb } from "@/test/test-db";
 
 import { readCursor } from "./apply";
-import { pullRemote, pushPending, SyncHttpError, type SyncTransport } from "./engine";
+import { pullRemote, pushPending, SyncHttpError, syncOnce, type SyncTransport } from "./engine";
 import { blockedChanges, pendingChanges } from "./outbox";
 
 let db: Db;
@@ -129,6 +129,44 @@ describe("pushPending", () => {
     expect(db.select().from(syncOutbox).all()).toMatchObject([
       { attempts: 1, lastError: "Network request failed" },
     ]);
+  });
+
+  it("keeps reading from an account that takes no uploads, and leaves the queue as it was", async () => {
+    saveWorkout(
+      db,
+      workoutInput("2026-10-01T10:00:00.000Z", [{ exerciseId: "bench", sets: [[80, 8]] }]),
+    );
+    const shared = transport({
+      push: async () => {
+        throw new SyncHttpError(403, "/sync/push failed with 403", "READ_ONLY");
+      },
+      pull: async () => ({
+        ...emptyPage,
+        cursor: "7",
+        workouts: [remoteWorkout("0b9c1f5e-6a3d-4c2b-8e7f-1a2b3c4d5e6f", "From the server")],
+      }),
+    });
+
+    const result = await syncOnce(db, shared);
+
+    expect(result).toEqual({ pushed: 0, pulled: 1, readOnly: true });
+    // Queued, and not counted as a failed attempt: nothing is wrong with the change itself.
+    expect(db.select().from(syncOutbox).all()).toMatchObject([{ attempts: 0, lastError: null }]);
+    expect(db.select().from(workouts).all()).toHaveLength(2);
+  });
+
+  it("still stops on any other refusal", async () => {
+    saveWorkout(
+      db,
+      workoutInput("2026-10-01T10:00:00.000Z", [{ exerciseId: "bench", sets: [[80, 8]] }]),
+    );
+    const forbidden = transport({
+      push: async () => {
+        throw new SyncHttpError(403, "/sync/push failed with 403");
+      },
+    });
+
+    await expect(syncOnce(db, forbidden)).rejects.toThrow("failed with 403");
   });
 
   it("parks a change that breaks the contract and sends the rest", async () => {

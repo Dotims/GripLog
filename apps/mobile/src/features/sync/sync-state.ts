@@ -12,12 +12,15 @@ type SyncState = {
   status: "idle" | "syncing" | "error";
   lastSyncedAt: number | null;
   lastError: string | null;
+  /** The signed-in account takes no uploads: what is logged stays on this device. */
+  readOnly: boolean;
 };
 
 export const useSyncState = create<SyncState>()(() => ({
   status: "idle",
   lastSyncedAt: null,
   lastError: null,
+  readOnly: false,
 }));
 
 export const transport = httpTransport(API_URL, authHeaders);
@@ -29,7 +32,12 @@ export function runSync(db: Db): Promise<SyncResult> {
     useSyncState.setState({ status: "syncing" });
     try {
       const result = await syncOnce(db, transport);
-      useSyncState.setState({ status: "idle", lastSyncedAt: Date.now(), lastError: null });
+      useSyncState.setState({
+        status: "idle",
+        lastSyncedAt: Date.now(),
+        lastError: null,
+        readOnly: result.readOnly,
+      });
       // The feed shows synced workouts, so a sync that moved data makes it stale.
       if (result.pushed > 0 || result.pulled > 0) {
         void queryClient.invalidateQueries({ queryKey: feedKey });

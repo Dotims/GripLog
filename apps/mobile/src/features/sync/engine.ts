@@ -24,7 +24,8 @@ export type SyncTransport = {
   namespace: () => Promise<string>;
 };
 
-export type SyncResult = { pushed: number; pulled: number };
+/** readOnly: the account cannot upload (the shared demo one), so local changes stayed queued. */
+export type SyncResult = { pushed: number; pulled: number; readOnly: boolean };
 
 function validate(db: Db, change: SyncChange): boolean {
   const result = syncChangeSchema.safeParse(change);
@@ -84,6 +85,8 @@ export async function pushPending(db: Db, transport: SyncTransport): Promise<num
       acknowledgeChanges(db, handled);
       pushed += response.applied.length;
     } catch (error) {
+      // Not a failure of these changes: the account takes no uploads at all.
+      if (isReadOnly(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
       for (const change of changes) markChangeFailed(db, change.changeId, message);
       throw error;
@@ -103,9 +106,17 @@ export async function pullRemote(db: Db, transport: SyncTransport): Promise<numb
 
 /** Push first, so the server has the local edits before the pull. */
 export async function syncOnce(db: Db, transport: SyncTransport): Promise<SyncResult> {
-  const pushed = await pushPending(db, transport);
+  let pushed = 0;
+  let readOnly = false;
+  try {
+    pushed = await pushPending(db, transport);
+  } catch (error) {
+    if (!isReadOnly(error)) throw error;
+    // What the account holds can still be read, so the pull goes ahead.
+    readOnly = true;
+  }
   const pulled = await pullRemote(db, transport);
-  return { pushed, pulled };
+  return { pushed, pulled, readOnly };
 }
 
 export class SyncHttpError extends Error {
@@ -113,9 +124,15 @@ export class SyncHttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Machine-readable reason from the server, when it gave one. */
+    readonly code?: string,
   ) {
     super(message);
   }
+}
+
+function isReadOnly(error: unknown): boolean {
+  return error instanceof SyncHttpError && error.code === "READ_ONLY";
 }
 
 /** Responses are validated, so a broken server cannot corrupt local data. */
@@ -130,8 +147,15 @@ export function httpTransport(
       // Native sends the cookie header itself; the web build relies on the browser cookie.
       credentials: "include",
     });
-    if (!response.ok)
-      throw new SyncHttpError(response.status, `${path} failed with ${response.status}`);
+    if (!response.ok) {
+      const body: unknown = await response.json().catch(() => null);
+      const code = (body as { code?: unknown } | null)?.code;
+      throw new SyncHttpError(
+        response.status,
+        `${path} failed with ${response.status}`,
+        typeof code === "string" ? code : undefined,
+      );
+    }
     return response.json();
   };
   return {
