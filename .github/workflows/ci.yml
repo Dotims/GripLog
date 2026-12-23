@@ -76,16 +76,47 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The same file a developer runs: Postgres, the API and the dashboard from their Dockerfiles.
-      # The Lambda adapter's registry answers shared runners with 429 now and then: try three times.
-      - name: Build the images
+      # The adapter's registry refuses shared runners for minutes at a time ("Data limit exceeded"),
+      # so the one file the images take from it is kept in the cache and handed to the build.
+      - name: Which Lambda adapter the images take
+        id: adapter
         run: |
-          for attempt in 1 2 3; do
-            docker compose build && exit 0
-            echo "::warning::The image build failed, attempt $attempt of 3"
+          image=$(awk '$1 == "FROM" && $NF == "lambda-adapter" { print $2 }' apps/api/Dockerfile)
+          test -n "$image"
+          grep --quiet --fixed-strings "FROM $image AS lambda-adapter" apps/web/Dockerfile
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "key=lambda-adapter-$(echo "$image" | tr '/:' '--')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the adapter
+        id: adapter-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/lambda-adapter
+          key: ${{ steps.adapter.outputs.key }}
+
+      - name: Fetch the adapter, when the cache does not have it
+        if: steps.adapter-cache.outputs.cache-hit != 'true'
+        env:
+          IMAGE: ${{ steps.adapter.outputs.image }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if docker pull --quiet "$IMAGE"; then
+              container=$(docker create "$IMAGE" /lambda-adapter)
+              mkdir -p "$RUNNER_TEMP/lambda-adapter"
+              docker cp "$container:/lambda-adapter" "$RUNNER_TEMP/lambda-adapter/lambda-adapter"
+              docker rm "$container" > /dev/null
+              exit 0
+            fi
+            echo "::warning::The adapter's registry refused, attempt $attempt of 5"
             sleep $((attempt * 30))
           done
           exit 1
+
+      # The same file a developer runs: Postgres, the API and the dashboard from their Dockerfiles.
+      - name: Build the images
+        env:
+          LAMBDA_ADAPTER_DIR: ${{ runner.temp }}/lambda-adapter
+        run: docker compose --file docker-compose.yml --file .github/compose.ci.yml build
 
       - name: Start the stack
         run: docker compose up --detach --wait --wait-timeout 180

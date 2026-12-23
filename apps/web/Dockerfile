@@ -24,10 +24,13 @@ COPY packages/core packages/core
 COPY apps/web apps/web
 RUN npm run build --workspace @griplog/web
 
+# A stage of its own, so a build can take the file from a folder: --build-context lambda-adapter=<folder>
+FROM public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 AS lambda-adapter
+
 # The standalone output has no native addons, so it moves from the Debian build stage to Alpine.
 FROM node:22-alpine AS run
 # Unused outside AWS Lambda; there it turns Lambda events into HTTP requests for the server below.
-COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
+COPY --from=lambda-adapter /lambda-adapter /opt/extensions/lambda-adapter
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0 \
     AWS_LWA_READINESS_CHECK_PATH=/login
 WORKDIR /app
