@@ -318,7 +318,9 @@ builder.queryType({
     suggestedUsers: t.field({
       type: [UserRef],
       args: { first: t.arg.int() },
-      resolve: (_root, args, { db, viewer }) => {
+      resolve: (_root, args, { db, viewer, readOnly }) => {
+        // The shared demo account meets only the accounts it was set up to follow.
+        if (readOnly) return [];
         const followees = db
           .select({ id: follows.followeeId })
           .from(follows)
@@ -341,9 +343,9 @@ builder.queryType({
     searchUsers: t.field({
       type: [UserRef],
       args: { query: t.arg.string({ required: true }) },
-      resolve: async (_root, args, { db, viewer }) => {
+      resolve: async (_root, args, { db, viewer, readOnly }) => {
         const query = args.query.trim();
-        if (query.length < 2) return [];
+        if (query.length < 2 || readOnly) return [];
         return db
           .select()
           .from(user)

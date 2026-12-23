@@ -4,8 +4,11 @@ import { createGraphQLError, type Plugin } from "graphql-yoga";
 import { READ_ONLY_MESSAGE } from "../http/demo-guard";
 import type { GraphQLContext } from "./builder";
 
-/** Toggles a visitor can flip back; anything that stores text stays closed to the demo account. */
-const OPEN_MUTATIONS = new Set(["likeWorkout", "unlikeWorkout", "follow", "unfollow"]);
+/**
+ * A like is a toggle the next visitor can flip back, and it shows nobody's text.
+ * Following stays closed: it would put a stranger's workouts in front of every later visitor.
+ */
+const OPEN_MUTATIONS = new Set(["likeWorkout", "unlikeWorkout"]);
 
 /** True for queries, and for mutations made only of the fields above. */
 export function isOpenToReadOnly(document: DocumentNode, operationName?: string | null): boolean {

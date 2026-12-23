@@ -259,6 +259,18 @@ describe("shared demo account", () => {
     expect((await changePassword(ada.headers)).status).not.toBe(403);
   });
 
+  const gql = async (headers: Record<string, string>, query: string) => {
+    const response = await app.request("/graphql", {
+      method: "POST",
+      headers,
+      body: json({ query }),
+    });
+    return (await response.json()) as {
+      data?: Record<string, unknown>;
+      errors?: { extensions?: { code?: string } }[];
+    };
+  };
+
   it("can still like a workout", async () => {
     const demo = await signUp(DEMO);
     const ada = await signUp("ada@example.com");
@@ -268,19 +280,42 @@ describe("shared demo account", () => {
       headers: ada.headers,
       body: json({ changes: [change(data)] }),
     });
-    await app.request("/graphql", {
-      method: "POST",
-      headers: demo.headers,
-      body: json({ query: `mutation { follow(userId: "${ada.userId}") { id } }` }),
-    });
 
-    const liked = await app.request("/graphql", {
-      method: "POST",
-      headers: demo.headers,
-      body: json({ query: `mutation { likeWorkout(workoutId: "${data.id}") { likedByMe } }` }),
-    });
+    const liked = await gql(
+      demo.headers,
+      `mutation { likeWorkout(workoutId: "${data.id}") { likedByMe } }`,
+    );
 
-    expect(await liked.json()).toEqual({ data: { likeWorkout: { likedByMe: true } } });
+    expect(liked).toEqual({ data: { likeWorkout: { likedByMe: true } } });
+  });
+
+  it("cannot follow anyone, or a stranger's workouts would greet every later visitor", async () => {
+    const demo = await signUp(DEMO);
+    const mallory = await signUp("mallory@example.com");
+
+    const followed = await gql(
+      demo.headers,
+      `mutation { follow(userId: "${mallory.userId}") { id } }`,
+    );
+    const unfollowed = await gql(
+      demo.headers,
+      `mutation { unfollow(userId: "${mallory.userId}") { id } }`,
+    );
+
+    expect(followed.errors?.[0]?.extensions?.code).toBe("READ_ONLY");
+    expect(unfollowed.errors?.[0]?.extensions?.code).toBe("READ_ONLY");
+  });
+
+  it("is shown nobody by search and suggestions, while other accounts are", async () => {
+    const demo = await signUp(DEMO);
+    const ada = await signUp("ada@example.com");
+    await signUp("mallory@example.com", "Mallory");
+    const people = `{ suggestedUsers { name } searchUsers(query: "mallory") { name } }`;
+
+    expect((await gql(demo.headers, people)).data).toEqual({ suggestedUsers: [], searchUsers: [] });
+    expect((await gql(ada.headers, people)).data).toMatchObject({
+      searchUsers: [{ name: "Mallory" }],
+    });
   });
 });
 
