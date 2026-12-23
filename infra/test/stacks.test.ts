@@ -1,0 +1,283 @@
+import { App } from "aws-cdk-lib";
+import { Match, Template } from "aws-cdk-lib/assertions";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { CiStack } from "../lib/ci-stack";
+import { APP_PREFIX } from "../lib/edge";
+import { GripLogStack, type GripLogStackProps } from "../lib/griplog-stack";
+
+const repoRoot = resolve(import.meta.dirname, "../..");
+const env = { account: "111111111111", region: "eu-central-1" };
+const hasWebImage = existsSync(join(repoRoot, "apps/web/Dockerfile"));
+
+function synth(options: Partial<GripLogStackProps> = {}) {
+  // Without staging the images are fingerprinted in place instead of copied for every test.
+  const app = new App({ context: { "aws:cdk:disable-asset-staging": true } });
+  const main = new GripLogStack(app, "GripLog", { env, repoRoot, web: false, ...options });
+  const ci = new CiStack(app, "GripLogCi", {
+    env,
+    repository: "octo/griplog",
+    environment: "production",
+    bucket: main.edge.bucket,
+    appPrefix: APP_PREFIX,
+    distribution: main.edge.distribution,
+    seedToken: main.seedToken,
+  });
+  return { main: Template.fromStack(main), ci: Template.fromStack(ci) };
+}
+
+type Behavior = {
+  PathPattern?: string;
+  CachePolicyId: string;
+  ViewerProtocolPolicy: string;
+  FunctionAssociations?: unknown[];
+  ResponseHeadersPolicyId?: unknown;
+  TargetOriginId: string;
+};
+function distribution(template: Template) {
+  const [found] = Object.values(template.findResources("AWS::CloudFront::Distribution"));
+  const config = found!.Properties.DistributionConfig;
+  return {
+    origins: config.Origins as {
+      Id: string;
+      DomainName: unknown;
+      OriginCustomHeaders?: unknown[];
+    }[],
+    fallback: config.DefaultCacheBehavior as Behavior,
+    behaviors: config.CacheBehaviors as Behavior[],
+  };
+}
+/** The managed policy that turns caching off. */
+const NO_CACHE = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
+
+const { main, ci } = synth({ alertEmail: "alerts@example.com" });
+
+describe("the database", () => {
+  it("is a small encrypted Postgres 17 that nothing outside can reach", () => {
+    main.hasResourceProperties("AWS::RDS::DBInstance", {
+      Engine: "postgres",
+      EngineVersion: "17",
+      DBInstanceClass: "db.t4g.micro",
+      AllocatedStorage: "20",
+      StorageEncrypted: true,
+      PubliclyAccessible: false,
+      MultiAZ: false,
+    });
+  });
+
+  it("lives in a network with no way out, so there is no NAT gateway to pay for", () => {
+    main.resourceCountIs("AWS::EC2::NatGateway", 0);
+    main.resourceCountIs("AWS::EC2::InternetGateway", 0);
+    main.resourceCountIs("AWS::EC2::Subnet", 2);
+  });
+
+  it("accepts connections from the API only", () => {
+    main.resourceCountIs("AWS::EC2::SecurityGroupIngress", 1);
+    main.hasResourceProperties("AWS::EC2::SecurityGroupIngress", {
+      IpProtocol: "tcp",
+      SourceSecurityGroupId: Match.anyValue(),
+      CidrIp: Match.absent(),
+    });
+  });
+
+  it("survives the stack: deleting it leaves a snapshot", () => {
+    main.hasResource("AWS::RDS::DBInstance", { DeletionPolicy: "Snapshot" });
+  });
+
+  it("can be swapped for a database kept elsewhere", () => {
+    const external = synth({ externalDatabaseSecret: "griplog/database-url" }).main;
+
+    external.resourceCountIs("AWS::RDS::DBInstance", 0);
+    external.resourceCountIs("AWS::EC2::VPC", 0);
+    external.hasResourceProperties("AWS::Lambda::Function", {
+      PackageType: "Image",
+      VpcConfig: Match.absent(),
+    });
+  });
+});
+
+describe("the API", () => {
+  it("runs as a container inside the database's network", () => {
+    main.hasResourceProperties("AWS::Lambda::Function", {
+      PackageType: "Image",
+      Architectures: ["x86_64"],
+      VpcConfig: Match.objectLike({ SubnetIds: Match.anyValue() }),
+    });
+  });
+
+  it("gets every setting a public deployment needs", () => {
+    const [api] = Object.values(
+      main.findResources("AWS::Lambda::Function", { Properties: { PackageType: "Image" } }),
+    );
+    const variables = api!.Properties.Environment.Variables as Record<string, unknown>;
+
+    expect(Object.keys(variables).sort()).toEqual([
+      "AWS_LWA_ENABLE_COMPRESSION",
+      "BETTER_AUTH_SECRET",
+      "BETTER_AUTH_URL",
+      "CLIENT_IP_HEADER",
+      "CORS_ORIGINS",
+      "DATABASE_POOL_MAX",
+      "DATABASE_URL",
+      "DEMO_EMAIL",
+      "ORIGIN_SECRET",
+      "SEED_TOKEN",
+      "SIGNUP_DAILY_CAP",
+    ]);
+    expect(variables.CLIENT_IP_HEADER).toBe("x-viewer-address");
+    expect(variables.DEMO_EMAIL).toBe("demo@griplog.dev");
+    expect(JSON.stringify(variables.DATABASE_URL)).toContain("sslmode=require");
+  });
+
+  it("is throttled at the gateway, sign-in and sign-up harder than the rest", () => {
+    main.hasResourceProperties("AWS::ApiGatewayV2::Stage", {
+      StageName: "$default",
+      DefaultRouteSettings: { ThrottlingRateLimit: 25, ThrottlingBurstLimit: 50 },
+      RouteSettings: {
+        "POST /api/auth/sign-in/email": { ThrottlingRateLimit: 5, ThrottlingBurstLimit: 10 },
+        "POST /api/auth/sign-up/email": { ThrottlingRateLimit: 5, ThrottlingBurstLimit: 10 },
+        "POST /api/auth/sign-in/demo": { ThrottlingRateLimit: 5, ThrottlingBurstLimit: 10 },
+      },
+    });
+  });
+
+  it("answers exactly the paths the CDN sends to it", () => {
+    const routes = Object.values(main.findResources("AWS::ApiGatewayV2::Route"))
+      .map((route) => route.Properties.RouteKey as string)
+      .sort();
+
+    expect(routes).toEqual([
+      "ANY /api/{proxy+}",
+      "ANY /graphql",
+      "ANY /health",
+      "ANY /public/{proxy+}",
+      "ANY /sync/{proxy+}",
+      "POST /api/auth/sign-in/demo",
+      "POST /api/auth/sign-in/email",
+      "POST /api/auth/sign-up/email",
+    ]);
+  });
+});
+
+describe("the CDN", () => {
+  const { origins, fallback, behaviors } = distribution(main);
+  const byPath = (path: string) => behaviors.find((behavior) => behavior.PathPattern === path)!;
+
+  it("never caches what the API answers and tells it who is calling", () => {
+    for (const path of ["/api/*", "/graphql", "/sync/*", "/public/*", "/health"]) {
+      const behavior = byPath(path);
+      expect(behavior.CachePolicyId, path).toBe(NO_CACHE);
+      expect(behavior.ViewerProtocolPolicy, path).toBe("https-only");
+      expect(behavior.FunctionAssociations, path).toHaveLength(1);
+    }
+  });
+
+  it("proves itself to the servers with a secret header", () => {
+    const server = origins.find((origin) => origin.Id === byPath("/graphql").TargetOriginId)!;
+
+    expect(server.OriginCustomHeaders).toEqual([
+      { HeaderName: "x-origin-secret", HeaderValue: expect.anything() },
+    ]);
+  });
+
+  it("serves the phone app from a private bucket, cross-origin isolated", () => {
+    expect(byPath("/app/*").TargetOriginId).toBe(byPath("/app").TargetOriginId);
+    expect(byPath("/app/*").ResponseHeadersPolicyId).toBeDefined();
+    main.hasResourceProperties("AWS::S3::Bucket", {
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
+    });
+    main.hasResourceProperties("AWS::CloudFront::ResponseHeadersPolicy", {
+      ResponseHeadersPolicyConfig: {
+        CustomHeadersConfig: {
+          Items: Match.arrayWith([
+            Match.objectLike({ Header: "Cross-Origin-Opener-Policy", Value: "same-origin" }),
+            Match.objectLike({ Header: "Cross-Origin-Embedder-Policy", Value: "credentialless" }),
+          ]),
+        },
+      },
+    });
+  });
+
+  it("sends the bare domain to the phone app while there is no dashboard", () => {
+    expect(fallback.FunctionAssociations).toHaveLength(1);
+    main.resourceCountIs("AWS::CloudFront::Function", 3);
+  });
+
+  it.skipIf(!hasWebImage)("gives every other path to the dashboard once it is deployed", () => {
+    const withWeb = synth({ web: true }).main;
+    const edge = distribution(withWeb);
+
+    expect(edge.fallback.FunctionAssociations).toBeUndefined();
+    expect(edge.fallback.CachePolicyId).toBe(NO_CACHE);
+    expect(edge.behaviors.map((behavior) => behavior.PathPattern)).toContain("/_next/static/*");
+    withWeb.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: "$default" });
+  });
+});
+
+describe("the budget alarm", () => {
+  it("watches spending before credits and writes to the given address", () => {
+    main.hasResourceProperties("AWS::Budgets::Budget", {
+      Budget: {
+        BudgetLimit: { Amount: 25, Unit: "USD" },
+        CostTypes: { IncludeCredit: false },
+        TimeUnit: "MONTHLY",
+      },
+      NotificationsWithSubscribers: Match.arrayWith([
+        Match.objectLike({
+          Subscribers: [{ SubscriptionType: "EMAIL", Address: "alerts@example.com" }],
+        }),
+      ]),
+    });
+  });
+
+  it("is left out when nobody asked to be told", () => {
+    synth().main.resourceCountIs("AWS::Budgets::Budget", 0);
+  });
+});
+
+describe("the deploy role", () => {
+  it("can be taken by one job of one repository only", () => {
+    ci.hasResourceProperties("AWS::IAM::Role", {
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Action: "sts:AssumeRoleWithWebIdentity",
+            Condition: {
+              StringEquals: {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                "token.actions.githubusercontent.com:sub":
+                  "repo:octo/griplog:environment:production",
+              },
+            },
+          }),
+        ],
+      },
+    });
+  });
+
+  it("is allowed to deploy, publish the app's folder and read the seed token, nothing more", () => {
+    const [policy] = Object.values(ci.findResources("AWS::IAM::Policy"));
+    const actions = (policy!.Properties.PolicyDocument.Statement as { Action: string | string[] }[])
+      .flatMap((statement) => statement.Action)
+      .sort();
+
+    expect(actions).toEqual([
+      "cloudfront:CreateInvalidation",
+      "s3:DeleteObject",
+      "s3:GetObject",
+      "s3:ListBucket",
+      "s3:PutObject",
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:GetSecretValue",
+      "sts:AssumeRole",
+    ]);
+    ci.resourceCountIs("AWS::IAM::ManagedPolicy", 0);
+  });
+});

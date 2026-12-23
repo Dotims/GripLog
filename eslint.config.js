@@ -6,7 +6,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["**/dist", "**/coverage", "**/drizzle", "apps/mobile"]),
+  globalIgnores(["**/dist", "**/coverage", "**/drizzle", "**/cdk.out", "apps/mobile"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -14,6 +14,14 @@ export default defineConfig([
     rules: {
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+    },
+  },
+  {
+    // CloudFront Functions: plain scripts whose global `handler` the service calls.
+    files: ["infra/functions/*.js"],
+    languageOptions: { sourceType: "script", globals: {} },
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", { varsIgnorePattern: "^handler$" }],
     },
   },
   {

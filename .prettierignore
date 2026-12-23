@@ -1,6 +1,7 @@
 node_modules
 dist
 coverage
+cdk.out
 .expo
 apps/mobile/drizzle
 apps/api/drizzle

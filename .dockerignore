@@ -1,15 +1,24 @@
+# Only what the API and web images are built from. The rest can change without a rebuild.
 **/node_modules
 **/dist
 **/.next
 **/.expo
 **/coverage
+**/cdk.out
 **/.env
 **/.env.*
 !**/.env.example
-.git
-.github
-docs
-apps/mobile/assets
-apps/mobile/e2e
 **/*.test.ts
 **/*.test.tsx
+**/*.md
+.git
+.github
+.vscode
+docs
+infra
+patches
+# Of these two apps the install step needs the manifest and nothing else.
+apps/mobile/*
+!apps/mobile/package.json
+apps/mcp/*
+!apps/mcp/package.json
