@@ -216,7 +216,8 @@ describe("GraphQL limits", () => {
 
 describe("shared demo account", () => {
   const DEMO = "demo@example.com";
-  const { app, signUp } = setupTestApp({ env: { DEMO_EMAIL: DEMO } });
+  const SEED_TOKEN = "seed-token-for-tests-0123456789";
+  const { app, signUp } = setupTestApp({ env: { DEMO_EMAIL: DEMO, SEED_TOKEN } });
   const json = (body: unknown) => JSON.stringify(body);
 
   it("cannot push changes, while other accounts can", async () => {
@@ -259,11 +260,11 @@ describe("shared demo account", () => {
     expect((await changePassword(ada.headers)).status).not.toBe(403);
   });
 
-  const gql = async (headers: Record<string, string>, query: string) => {
+  const gql = async (headers: Record<string, string>, query: string, variables?: object) => {
     const response = await app.request("/graphql", {
       method: "POST",
       headers,
-      body: json({ query }),
+      body: json({ query, variables }),
     });
     return (await response.json()) as {
       data?: Record<string, unknown>;
@@ -306,15 +307,33 @@ describe("shared demo account", () => {
     expect(unfollowed.errors?.[0]?.extensions?.code).toBe("READ_ONLY");
   });
 
-  it("is shown nobody by search and suggestions, while other accounts are", async () => {
+  it("finds only the accounts it was set up to follow, while other accounts find everyone", async () => {
     const demo = await signUp(DEMO);
     const ada = await signUp("ada@example.com");
+    const seeded = await signUp("ola@example.com", "Ola Seeded");
     await signUp("mallory@example.com", "Mallory");
-    const people = `{ suggestedUsers { name } searchUsers(query: "mallory") { name } }`;
+    await gql(
+      { ...demo.headers, "x-seed-token": SEED_TOKEN },
+      `mutation($id: ID!) { follow(userId: $id) { id } }`,
+      { id: seeded.userId },
+    );
+    const people = `{
+      suggestedUsers { name }
+      strangers: searchUsers(query: "mallory") { name }
+      seeded: searchUsers(query: "ola") { name }
+      following { name }
+    }`;
 
-    expect((await gql(demo.headers, people)).data).toEqual({ suggestedUsers: [], searchUsers: [] });
+    expect((await gql(demo.headers, people)).data).toEqual({
+      suggestedUsers: [],
+      strangers: [],
+      seeded: [{ name: "Ola Seeded" }],
+      following: [{ name: "Ola Seeded" }],
+    });
     expect((await gql(ada.headers, people)).data).toMatchObject({
-      searchUsers: [{ name: "Mallory" }],
+      strangers: [{ name: "Mallory" }],
+      seeded: [{ name: "Ola Seeded" }],
+      following: [],
     });
   });
 });

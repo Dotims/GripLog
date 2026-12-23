@@ -170,6 +170,29 @@ describe("GraphQL feed", () => {
   });
 });
 
+describe("GraphQL following", () => {
+  it("lists the people I follow, and nobody else's list", async () => {
+    const me = await signUp("lists@example.com", "Radek");
+    const ola = await signUp("ola-followed@example.com", "Ola");
+    const kuba = await signUp("kuba-followed@example.com", "Kuba");
+    await signUp("stranger@example.com", "Stranger");
+    const follow = (headers: Record<string, string>, id: string) =>
+      gql(headers, `mutation($id: ID!) { follow(userId: $id) { id } }`, { id });
+    await follow(me.headers, ola.userId);
+    await follow(me.headers, kuba.userId);
+    await follow(ola.headers, kuba.userId);
+
+    const mine = await gql<{ following: { name: string }[] }>(me.headers, `{ following { name } }`);
+    const olas = await gql<{ following: { name: string }[] }>(
+      ola.headers,
+      `{ following { name } }`,
+    );
+
+    expect(mine.data.following.map((u) => u.name)).toEqual(["Kuba", "Ola"]);
+    expect(olas.data.following.map((u) => u.name)).toEqual(["Kuba"]);
+  });
+});
+
 describe("GraphQL progress", () => {
   it("lists my exercises and charts their progress with a suggestion", async () => {
     const me = await signUp("progress@example.com");

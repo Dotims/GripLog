@@ -314,6 +314,18 @@ builder.queryType({
         );
       },
     }),
+    /** The people you follow, by name. */
+    following: t.field({
+      type: [UserRef],
+      resolve: (_root, _args, { db, viewer }) =>
+        db
+          .select(getTableColumns(user))
+          .from(follows)
+          .innerJoin(user, eq(user.id, follows.followeeId))
+          .where(eq(follows.followerId, viewer.id))
+          .orderBy(user.name)
+          .limit(500),
+    }),
     /** People you do not follow yet, the most active first. */
     suggestedUsers: t.field({
       type: [UserRef],
@@ -345,12 +357,21 @@ builder.queryType({
       args: { query: t.arg.string({ required: true }) },
       resolve: async (_root, args, { db, viewer, readOnly }) => {
         const query = args.query.trim();
-        if (query.length < 2 || readOnly) return [];
+        if (query.length < 2) return [];
+        const followees = db
+          .select({ id: follows.followeeId })
+          .from(follows)
+          .where(eq(follows.followerId, viewer.id));
         return db
           .select()
           .from(user)
           .where(
-            and(ne(user.id, viewer.id), ilike(user.name, `%${query.replace(/[%_\\]/g, "\\$&")}%`)),
+            and(
+              ne(user.id, viewer.id),
+              ilike(user.name, `%${query.replace(/[%_\\]/g, "\\$&")}%`),
+              // The shared demo account finds only the accounts it was set up to follow.
+              readOnly ? inArray(user.id, followees) : undefined,
+            ),
           )
           .orderBy(user.name)
           .limit(20);
