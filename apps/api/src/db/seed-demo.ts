@@ -1,18 +1,19 @@
 // Demo accounts, written through the public API: the same script seeds a local database and a
 // deployment, and every run brings the accounts back to the same state.
 // Usage: npm run db:seed-demo -w @griplog/api [-- --url https://griplog.example] [--follower you@example.com]
-// Seeding a deployment needs SEED_PASSWORD (the athletes) and SEED_TOKEN (to write to the demo account).
+// Seeding a deployment needs DEMO_EMAIL and SEED_TOKEN, the same values the server runs with.
 import { catalogueName } from "@griplog/catalogue";
 import {
   demoHistory,
   SYNC_PUSH_LIMIT,
   syncPullResponseSchema,
+  syncPushResponseSchema,
   type SetType,
   type SyncChange,
   type SyncRoutine,
   type SyncWorkout,
 } from "@griplog/core";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 
 /** Fine for a database on your own machine; a deployment has to bring its own. */
 const LOCAL_PASSWORD = "griplog-demo-2026";
@@ -168,29 +169,25 @@ const flag = (name: string) => {
 
 const url = (flag("--url") ?? process.env.SEED_URL)?.replace(/\/+$/, "");
 const followerEmail = flag("--follower");
-const athletePassword = process.env.SEED_PASSWORD ?? (url ? undefined : LOCAL_PASSWORD);
-if (!athletePassword) {
-  throw new Error("Set SEED_PASSWORD: the athletes of a deployment must not share a public one.");
-}
 if (url && followerEmail) throw new Error("--follower works on a local database only.");
 
-// On a deployment nothing about the shared account is guessed: its password is public, so it is
-// only safe while the server guards that exact email.
+// The server compares this token before it lets anyone write to the demo account.
+const seedToken = process.env.SEED_TOKEN ?? (url ? undefined : randomBytes(24).toString("hex"));
+// On a deployment the address is not guessed: the script must mean the account the server guards.
 const demoEmail = process.env.DEMO_EMAIL ?? (url ? undefined : "demo@griplog.dev");
-const demoPassword = process.env.DEMO_PASSWORD ?? (url ? undefined : LOCAL_PASSWORD);
-const seedToken = process.env.SEED_TOKEN;
-if (!demoEmail || !demoPassword || (url && !seedToken)) {
-  throw new Error("Set DEMO_EMAIL, DEMO_PASSWORD and SEED_TOKEN to seed a deployment.");
+if (!seedToken || !demoEmail) {
+  throw new Error("Set DEMO_EMAIL and SEED_TOKEN, as on the server, to seed a deployment.");
 }
 
-const DEMO = {
-  name: "Alex Demo",
-  email: demoEmail.toLowerCase(),
-  handle: "alex",
-  password: demoPassword,
-};
+const DEMO = { name: "Alex Demo", email: demoEmail.toLowerCase(), handle: "alex" };
+// Athletes of a deployment get a password nobody was told: it follows from the seed token.
+const athletePassword = url
+  ? createHmac("sha256", seedToken).update("athlete-password").digest("base64url")
+  : LOCAL_PASSWORD;
+// Visitors enter the demo account without a password, so on a deployment it is thrown away.
+const demoPassword = url ? randomBytes(24).toString("base64url") : LOCAL_PASSWORD;
 
-/** In-process against DATABASE_URL, with the limits and the demo guard off. */
+/** In-process against DATABASE_URL: the real routes and the demo guard, without the limits. */
 async function localApp() {
   const [{ createApp }, { createAuth }, { loadEnv }, { createDatabase }, { runMigrations }] =
     await Promise.all([
@@ -200,7 +197,12 @@ async function localApp() {
       import("./client"),
       import("./migrate"),
     ]);
-  const env = { ...loadEnv(), DEMO_EMAIL: undefined, SIGNUP_DAILY_CAP: undefined };
+  const env = {
+    ...loadEnv(),
+    DEMO_EMAIL: DEMO.email,
+    SEED_TOKEN: seedToken,
+    SIGNUP_DAILY_CAP: undefined,
+  };
   await runMigrations(env.DATABASE_URL);
   const { db, close } = createDatabase(env.DATABASE_URL);
   const auth = createAuth(db, env, { rateLimit: false });
@@ -211,14 +213,24 @@ async function localApp() {
 
 const local = url ? null : await localApp();
 /** Without the seed token: what any visitor signed in to the demo account can do. */
-const sendAsVisitor: Send = local ? local.send : (path, init) => fetch(`${url}${path}`, init);
-const send: Send = local
+const sendAsVisitor: Send = local
   ? local.send
-  : (path, init) =>
-      sendAsVisitor(path, {
-        ...init,
-        headers: { ...init?.headers, "x-seed-token": seedToken! },
-      });
+  : async (path, init) => {
+      // In production the auth routes refuse a request that names no origin, as browsers always do.
+      const headers = { ...init?.headers, Origin: new URL(url!).origin };
+      for (let attempt = 1; ; attempt += 1) {
+        const response = await fetch(`${url}${path}`, { ...init, headers });
+        const wait = Number(
+          response.headers.get("retry-after") ?? response.headers.get("x-retry-after") ?? 30,
+        );
+        // Over a rate limit: the server says when to come back, so a rerun does not just fail.
+        if (response.status !== 429 || attempt === 3 || wait > 90) return response;
+        console.log(`Rate limited on ${path}, waiting ${wait} s`);
+        await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+      }
+    };
+const send: Send = (path, init) =>
+  sendAsVisitor(path, { ...init, headers: { ...init?.headers, "x-seed-token": seedToken } });
 
 const json = { "Content-Type": "application/json" };
 const post = (body: unknown, headers: Record<string, string> = json): RequestInit => ({
@@ -227,17 +239,44 @@ const post = (body: unknown, headers: Record<string, string> = json): RequestIni
   body: JSON.stringify(body),
 });
 
-/** Signs the account up on the first run and in on every later one. */
-async function signIn(account: { name: string; email: string }, password: string) {
-  const { name, email } = account;
-  const signUp = await send("/api/auth/sign-up/email", post({ email, password, name }));
-  const response = signUp.ok
-    ? signUp
-    : await send("/api/auth/sign-in/email", post({ email, password }));
+async function loginFrom(response: Response, email: string): Promise<Login> {
   const token = response.headers.get("set-auth-token");
   if (!response.ok || !token) throw new Error(`Could not sign in ${email}: ${response.status}`);
-  const { user } = (await response.json()) as { user: { id: string } };
-  return { id: user.id, headers: { ...json, Authorization: `Bearer ${token}` } } satisfies Login;
+  const { user } = (await response.json()) as { user: { id: string; email: string } };
+  if (user.email !== email) throw new Error(`Asked for ${email}, the server opened ${user.email}.`);
+  return { id: user.id, headers: { ...json, Authorization: `Bearer ${token}` } };
+}
+
+/** Signs an athlete in, and up on the first run when there is nobody to sign in. */
+async function signIn(account: { name: string; email: string }): Promise<Login> {
+  const credentials = { email: account.email, password: athletePassword };
+  let response = await send("/api/auth/sign-in/email", post(credentials));
+  if (response.status === 401) {
+    response = await send("/api/auth/sign-up/email", post({ ...credentials, name: account.name }));
+  }
+  return loginFrom(response, account.email);
+}
+
+/** The shared account is entered the way visitors enter it; signing up only makes it exist. */
+async function signInDemo(): Promise<Login> {
+  const { name, email } = DEMO;
+  const enter = () => send("/api/auth/sign-in/demo", post({}));
+  let response = await enter();
+  if (response.status === 404) {
+    await send("/api/auth/sign-up/email", post({ email, password: demoPassword, name }));
+    response = await enter();
+  }
+  const login = await loginFrom(response, email);
+
+  // An empty push is invalid and writes nothing; only the guard answers it with 403.
+  const empty = post({ changes: [] }, login.headers);
+  if ((await sendAsVisitor("/sync/push", empty)).status !== 403) {
+    throw new Error(`The server does not guard ${email}: a visitor could write to it.`);
+  }
+  if ((await send("/sync/push", empty)).status === 403) {
+    throw new Error("The server refused the seed token.");
+  }
+  return login;
 }
 
 async function push(login: Login, changes: SyncChange[]): Promise<void> {
@@ -245,6 +284,13 @@ async function push(login: Login, changes: SyncChange[]): Promise<void> {
     const batch = changes.slice(start, start + SYNC_PUSH_LIMIT);
     const response = await send("/sync/push", post({ changes: batch }, login.headers));
     if (!response.ok) throw new Error(`Sync failed: ${response.status} ${await response.text()}`);
+    // Every change is newer than what is stored, so a skipped one hit a row of another account.
+    const { skipped } = syncPushResponseSchema.parse(await response.json());
+    if (skipped.length > 0) {
+      throw new Error(
+        `${skipped.length} changes were refused: their ids belong to another account.`,
+      );
+    }
   }
 }
 
@@ -301,19 +347,12 @@ async function storedWorkouts(login: Login): Promise<SyncWorkout[]> {
 }
 
 /** The shared account: a year of generated training, replaced whole so visitors' traces go. */
-async function seedDemoAccount(now: Date, athletes: { login: Login; workoutIds: string[] }[]) {
+async function seedDemoAccount(
+  login: Login,
+  now: Date,
+  athletes: { login: Login; workoutIds: string[] }[],
+) {
   const stamp = now.toISOString();
-  const login = await signIn(DEMO, DEMO.password);
-  if (!local) {
-    // The guard answers before the body is read, so this empty push never writes anything.
-    const probe = await sendAsVisitor("/sync/push", post({ changes: [] }, login.headers));
-    if (probe.status !== 403) {
-      throw new Error(
-        `The server does not guard ${DEMO.email} (got ${probe.status}, expected 403). ` +
-          "Set DEMO_EMAIL on the server to this address before seeding an account with a public password.",
-      );
-    }
-  }
   const history = demoHistory(now);
   const change = (...key: (string | number)[]) => stableId("demo", "change", ...key, stamp);
 
@@ -405,9 +444,11 @@ async function seedDemoAccount(now: Date, athletes: { login: Login; workoutIds: 
 const now = new Date();
 
 try {
+  // First, so a wrong token or an unguarded server stops the run before it creates anyone.
+  const demoLogin = await signInDemo();
   const athletes: { login: Login; workoutIds: string[] }[] = [];
   for (const athlete of ATHLETES) {
-    const login = await signIn(athlete, athletePassword);
+    const login = await signIn(athlete);
     const workouts = athlete.sessions.map((s, i) => toWorkout(athlete, s, i, now));
     await push(
       login,
@@ -426,7 +467,7 @@ try {
     for (const b of athletes) if (a !== b) await follow(a.login, b.login.id);
   }
 
-  const demo = await seedDemoAccount(now, athletes);
+  const demo = await seedDemoAccount(demoLogin, now, athletes);
   console.log(
     `${DEMO.name} (${DEMO.email}): ${demo.workouts} workouts, ${demo.removed} removed, public at /u/${DEMO.handle}`,
   );
