@@ -126,7 +126,13 @@ export function createApp({
     app.use("/sync/*", perUser);
   }
 
-  app.use("/sync/push", refuseDemoAccount(demoEmail));
+  // The seeding script refreshes the demo account's history, so it alone gets past the guard.
+  const seedToken = env.SEED_TOKEN;
+  const isSeeding = (given: string | undefined) => !!seedToken && sameSecret(given, seedToken);
+  app.use("/sync/push", async (c, next) => {
+    if (isSeeding(c.req.header("x-seed-token"))) return next();
+    return refuseDemoAccount(demoEmail)(c, next);
+  });
   app.use(
     "/sync/push",
     bodyLimit({
@@ -150,7 +156,7 @@ export function createApp({
       db,
       viewer,
       loaders: createLoaders(db, viewer.id),
-      readOnly: viewer.email === demoEmail,
+      readOnly: viewer.email === demoEmail && !isSeeding(c.req.header("x-seed-token")),
     });
   });
 

@@ -1,18 +1,21 @@
-// Demo athletes with recent workouts, written through the real auth and sync endpoints. Safe to re-run.
-// Usage: npm run db:seed-demo -w @griplog/api [-- --follower you@example.com]
+// Demo accounts, written through the public API: the same script seeds a local database and a
+// deployment, and every run brings the accounts back to the same state.
+// Usage: npm run db:seed-demo -w @griplog/api [-- --url https://griplog.example] [--follower you@example.com]
+// Seeding a deployment needs SEED_PASSWORD (the athletes) and SEED_TOKEN (to write to the demo account).
 import { catalogueName } from "@griplog/catalogue";
-import type { SetType, SyncChange, SyncWorkout } from "@griplog/core";
-import { and, eq } from "drizzle-orm";
+import {
+  demoHistory,
+  SYNC_PUSH_LIMIT,
+  syncPullResponseSchema,
+  type SetType,
+  type SyncChange,
+  type SyncRoutine,
+  type SyncWorkout,
+} from "@griplog/core";
 import { createHash } from "node:crypto";
 
-import { createApp } from "../app";
-import { createAuth } from "../auth";
-import { loadEnv } from "../env";
-import { createDatabase } from "./client";
-import { runMigrations } from "./migrate";
-import { follows, user } from "./schema";
-
-const PASSWORD = "griplog-demo-2026";
+/** Fine for a database on your own machine; a deployment has to bring its own. */
+const LOCAL_PASSWORD = "griplog-demo-2026";
 
 /** [exercise id, sets as "weight x reps"], a weight of 0 is bodyweight. */
 type Lift = [string, string[]];
@@ -155,81 +158,276 @@ function toWorkout(athlete: Athlete, session: Session, index: number, now: Date)
   };
 }
 
-const env = loadEnv();
-await runMigrations(env.DATABASE_URL);
-const { db, close } = createDatabase(env.DATABASE_URL);
-const app = createApp({ db, auth: createAuth(db, env), env });
+type Send = (path: string, init?: RequestInit) => Promise<Response>;
+type Login = { id: string; headers: Record<string, string> };
 
-async function session(athlete: Athlete): Promise<string> {
-  const json = { "Content-Type": "application/json" };
-  const signUp = await app.request("/api/auth/sign-up/email", {
-    method: "POST",
-    headers: json,
-    body: JSON.stringify({ email: athlete.email, password: PASSWORD, name: athlete.name }),
-  });
+const flag = (name: string) => {
+  const at = process.argv.indexOf(name);
+  return at > 0 ? process.argv[at + 1] : undefined;
+};
+
+const url = (flag("--url") ?? process.env.SEED_URL)?.replace(/\/+$/, "");
+const followerEmail = flag("--follower");
+const athletePassword = process.env.SEED_PASSWORD ?? (url ? undefined : LOCAL_PASSWORD);
+if (!athletePassword) {
+  throw new Error("Set SEED_PASSWORD: the athletes of a deployment must not share a public one.");
+}
+if (url && followerEmail) throw new Error("--follower works on a local database only.");
+
+const DEMO = {
+  name: "Alex Demo",
+  email: process.env.DEMO_EMAIL ?? "demo@griplog.dev",
+  handle: "alex",
+  // Public on purpose: the sign-in page offers it, and the account is read-only for visitors.
+  password: process.env.DEMO_PASSWORD ?? LOCAL_PASSWORD,
+};
+
+/** In-process against DATABASE_URL, with the limits and the demo guard off. */
+async function localApp() {
+  const [{ createApp }, { createAuth }, { loadEnv }, { createDatabase }, { runMigrations }] =
+    await Promise.all([
+      import("../app"),
+      import("../auth"),
+      import("../env"),
+      import("./client"),
+      import("./migrate"),
+    ]);
+  const env = { ...loadEnv(), DEMO_EMAIL: undefined, SIGNUP_DAILY_CAP: undefined };
+  await runMigrations(env.DATABASE_URL);
+  const { db, close } = createDatabase(env.DATABASE_URL);
+  const auth = createAuth(db, env, { rateLimit: false });
+  const app = createApp({ db, auth, env, rateLimits: false });
+  const send: Send = async (path, init) => app.request(path, init);
+  return { send, db, close };
+}
+
+const local = url ? null : await localApp();
+const seedToken = process.env.SEED_TOKEN;
+const send: Send = local
+  ? local.send
+  : (path, init) =>
+      fetch(`${url}${path}`, {
+        ...init,
+        headers: { ...init?.headers, ...(seedToken ? { "x-seed-token": seedToken } : {}) },
+      });
+
+const json = { "Content-Type": "application/json" };
+const post = (body: unknown, headers: Record<string, string> = json): RequestInit => ({
+  method: "POST",
+  headers,
+  body: JSON.stringify(body),
+});
+
+/** Signs the account up on the first run and in on every later one. */
+async function signIn(account: { name: string; email: string }, password: string) {
+  const { name, email } = account;
+  const signUp = await send("/api/auth/sign-up/email", post({ email, password, name }));
   const response = signUp.ok
     ? signUp
-    : await app.request("/api/auth/sign-in/email", {
-        method: "POST",
-        headers: json,
-        body: JSON.stringify({ email: athlete.email, password: PASSWORD }),
-      });
-  const cookie = response.headers.get("set-cookie")?.split(";")[0];
-  if (!response.ok || !cookie)
-    throw new Error(`Could not sign in ${athlete.email}: ${response.status}`);
-  return cookie;
+    : await send("/api/auth/sign-in/email", post({ email, password }));
+  const token = response.headers.get("set-auth-token");
+  if (!response.ok || !token) throw new Error(`Could not sign in ${email}: ${response.status}`);
+  const { user } = (await response.json()) as { user: { id: string } };
+  return { id: user.id, headers: { ...json, Authorization: `Bearer ${token}` } } satisfies Login;
+}
+
+async function push(login: Login, changes: SyncChange[]): Promise<void> {
+  for (let start = 0; start < changes.length; start += SYNC_PUSH_LIMIT) {
+    const batch = changes.slice(start, start + SYNC_PUSH_LIMIT);
+    const response = await send("/sync/push", post({ changes: batch }, login.headers));
+    if (!response.ok) throw new Error(`Sync failed: ${response.status} ${await response.text()}`);
+  }
+}
+
+async function graphql(login: Login, query: string, variables: Record<string, unknown>) {
+  const response = await send("/graphql", post({ query, variables }, login.headers));
+  const { errors } = (await response.json()) as { errors?: { message: string }[] };
+  if (errors?.length) throw new Error(`GraphQL: ${errors[0]!.message}`);
+}
+
+const publish = (login: Login, handle: string) =>
+  graphql(
+    login,
+    `
+      mutation ($handle: String!) {
+        updatePublicProfile(handle: $handle, isPublic: true) {
+          handle
+        }
+      }
+    `,
+    { handle },
+  );
+const follow = (login: Login, userId: string) =>
+  graphql(
+    login,
+    `
+      mutation ($userId: ID!) {
+        follow(userId: $userId) {
+          id
+        }
+      }
+    `,
+    { userId },
+  );
+const like = (login: Login, workoutId: string, on = true) =>
+  graphql(
+    login,
+    `mutation ($workoutId: ID!) { ${on ? "likeWorkout" : "unlikeWorkout"}(workoutId: $workoutId) { id } }`,
+    { workoutId },
+  );
+
+/** Every workout the account has on the server, tombstones left out. */
+async function storedWorkouts(login: Login): Promise<SyncWorkout[]> {
+  const found: SyncWorkout[] = [];
+  for (let cursor = "0"; ;) {
+    const response = await send(`/sync/pull?cursor=${cursor}&limit=500`, {
+      headers: login.headers,
+    });
+    if (!response.ok) throw new Error(`Pull failed: ${response.status}`);
+    const page = syncPullResponseSchema.parse(await response.json());
+    found.push(...page.workouts.filter((workout) => !workout.deletedAt));
+    if (!page.hasMore) return found;
+    cursor = page.cursor;
+  }
+}
+
+/** The shared account: a year of generated training, replaced whole so visitors' traces go. */
+async function seedDemoAccount(now: Date, athletes: { login: Login; workoutIds: string[] }[]) {
+  const stamp = now.toISOString();
+  const login = await signIn(DEMO, DEMO.password);
+  const history = demoHistory(now);
+  const change = (...key: (string | number)[]) => stableId("demo", "change", ...key, stamp);
+
+  const routines: SyncRoutine[] = history.routines.map((routine, position) => ({
+    id: stableId("demo", "routine", routine.key),
+    name: routine.name,
+    notes: routine.notes,
+    position,
+    updatedAt: stamp,
+    deletedAt: null,
+    exercises: routine.exercises.map((exercise, at) => ({
+      id: stableId("demo", "routine", routine.key, at),
+      exerciseId: exercise.exerciseId,
+      position: at,
+      restSeconds: exercise.restSeconds,
+      notes: null,
+      supersetId: exercise.supersetId,
+      sets: exercise.sets.map((set, setAt) => ({
+        id: stableId("demo", "routine", routine.key, at, setAt),
+        position: setAt,
+        weightKg: null,
+        distanceMeters: null,
+        ...set,
+      })),
+    })),
+  }));
+  const workouts: SyncWorkout[] = history.workouts.map((workout) => ({
+    id: stableId("demo", workout.key),
+    title: workout.title,
+    notes: workout.notes,
+    startedAt: workout.startedAt,
+    endedAt: workout.endedAt,
+    routineId: stableId("demo", "routine", workout.routineKey),
+    source: "app",
+    updatedAt: stamp,
+    deletedAt: null,
+    exercises: workout.exercises.map((exercise, at) => ({
+      id: stableId("demo", workout.key, at),
+      exerciseId: exercise.exerciseId,
+      position: at,
+      notes: exercise.notes,
+      supersetId: exercise.supersetId,
+      sets: exercise.sets.map((set, setAt) => ({
+        id: stableId("demo", workout.key, at, setAt),
+        position: setAt,
+        ...set,
+      })),
+    })),
+  }));
+
+  // Sessions the generator no longer has (a week that rolled out of the year) are deleted.
+  const current = new Set(workouts.map((workout) => workout.id));
+  const stale = (await storedWorkouts(login))
+    .filter((workout) => !current.has(workout.id))
+    .map((workout) => ({ ...workout, updatedAt: stamp, deletedAt: stamp }));
+
+  const { firstName, lastName, bio } = history.profile;
+  await push(login, [
+    {
+      changeId: change("profile"),
+      entity: "profile",
+      data: { firstName, lastName, bio, updatedAt: stamp },
+    },
+    ...routines.map((data): SyncChange => ({
+      changeId: change("routine", data.id),
+      entity: "routine",
+      data,
+    })),
+    ...[...workouts, ...stale].map((data): SyncChange => ({
+      changeId: change(data.id),
+      entity: "workout",
+      data,
+    })),
+  ]);
+  await publish(login, DEMO.handle);
+
+  const latest = workouts.slice(-3).map((workout) => workout.id);
+  for (const [index, athlete] of athletes.entries()) {
+    await follow(login, athlete.login.id);
+    await follow(athlete.login, login.id);
+    // Three, two and one like on the newest sessions, so the counts differ.
+    for (const workoutId of latest.slice(index)) await like(athlete.login, workoutId);
+    // Whatever visitors liked through the shared account is cleared.
+    for (const workoutId of athlete.workoutIds) await like(login, workoutId, false);
+  }
+  return { workouts: workouts.length, removed: stale.length };
 }
 
 const now = new Date();
-const followerFlag = process.argv.indexOf("--follower");
-const followerEmail = followerFlag > 0 ? process.argv[followerFlag + 1] : undefined;
-const [follower] = followerEmail
-  ? await db.select().from(user).where(eq(user.email, followerEmail))
-  : [];
-if (followerEmail && !follower) throw new Error(`No account for ${followerEmail}`);
 
 try {
+  const athletes: { login: Login; workoutIds: string[] }[] = [];
   for (const athlete of ATHLETES) {
-    const cookie = await session(athlete);
-    const changes: SyncChange[] = athlete.sessions.map((s, i) => ({
-      changeId: stableId(athlete.email, i, now.toISOString()),
-      entity: "workout",
-      data: toWorkout(athlete, s, i, now),
-    }));
-    const pushed = await app.request("/sync/push", {
-      method: "POST",
-      headers: { Cookie: cookie, "Content-Type": "application/json" },
-      body: JSON.stringify({ changes }),
-    });
-    if (!pushed.ok) throw new Error(`Sync failed for ${athlete.email}: ${await pushed.text()}`);
-
-    // Demo athletes opt in to a public page, so /u/<handle> has something to show.
-    const published = await app.request("/graphql", {
-      method: "POST",
-      headers: { Cookie: cookie, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query: `mutation ($handle: String!) { updatePublicProfile(handle: $handle, isPublic: true) { handle } }`,
-        variables: { handle: athlete.handle },
-      }),
-    });
-    const { errors } = (await published.json()) as { errors?: { message: string }[] };
-    if (errors?.length)
-      throw new Error(`Could not publish ${athlete.email}: ${errors[0]!.message}`);
-
-    if (follower) {
-      const [row] = await db.select().from(user).where(eq(user.email, athlete.email));
-      const exists = await db
-        .select()
-        .from(follows)
-        .where(and(eq(follows.followerId, follower.id), eq(follows.followeeId, row!.id)));
-      if (exists.length === 0)
-        await db.insert(follows).values({ followerId: follower.id, followeeId: row!.id });
-    }
-    console.log(
-      `${athlete.name}: ${athlete.sessions.length} workouts, public at /u/${athlete.handle}`,
+    const login = await signIn(athlete, athletePassword);
+    const workouts = athlete.sessions.map((s, i) => toWorkout(athlete, s, i, now));
+    await push(
+      login,
+      workouts.map((data, i) => ({
+        changeId: stableId(athlete.email, i, now.toISOString()),
+        entity: "workout",
+        data,
+      })),
     );
+    // Demo athletes opt in to a public page, so /u/<handle> has something to show.
+    await publish(login, athlete.handle);
+    athletes.push({ login, workoutIds: workouts.map((workout) => workout.id) });
+    console.log(`${athlete.name}: ${workouts.length} workouts, public at /u/${athlete.handle}`);
   }
-  console.log(`Demo accounts share the password ${PASSWORD}`);
+  for (const a of athletes) {
+    for (const b of athletes) if (a !== b) await follow(a.login, b.login.id);
+  }
+
+  const demo = await seedDemoAccount(now, athletes);
+  console.log(
+    `${DEMO.name} (${DEMO.email}): ${demo.workouts} workouts, ${demo.removed} removed, public at /u/${DEMO.handle}`,
+  );
+
+  if (local && followerEmail) {
+    const [{ eq }, { follows, user }] = await Promise.all([
+      import("drizzle-orm"),
+      import("./schema"),
+    ]);
+    const [follower] = await local.db.select().from(user).where(eq(user.email, followerEmail));
+    if (!follower) throw new Error(`No account for ${followerEmail}`);
+    await local.db
+      .insert(follows)
+      .values(
+        athletes.map((athlete) => ({ followerId: follower.id, followeeId: athlete.login.id })),
+      )
+      .onConflictDoNothing();
+    console.log(`${followerEmail} now follows the athletes`);
+  }
+  if (local) console.log(`Local demo accounts share the password ${LOCAL_PASSWORD}`);
 } finally {
-  await close();
+  await local?.close();
 }

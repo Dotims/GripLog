@@ -19,6 +19,8 @@ const schema = z.object({
     .transform((value) => value === "true"),
   /** Email of the shared demo account. It can sign in, read, like and follow, nothing else. */
   DEMO_EMAIL: z.email().optional(),
+  /** Lets the demo seeding script write to the demo account: sent as x-seed-token. */
+  SEED_TOKEN: z.string().min(24).optional(),
   /** New accounts allowed per day, for a public deployment nobody moderates. */
   SIGNUP_DAILY_CAP: z.coerce.number().int().min(0).optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
