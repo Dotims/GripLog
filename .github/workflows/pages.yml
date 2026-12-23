@@ -1,0 +1,94 @@
+name: Pages
+
+# The phone app's browser build on GitHub Pages: no server and no account, only files.
+# A file host cannot send the two headers that isolate a page, so this build brings a service
+# worker that adds them. Before anything is published, a real browser opens the build from a
+# stand-in file host: it has to isolate itself, open SQLite and show the sample training.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pages.yml
+      - apps/mobile/**
+      - packages/**
+      - package-lock.json
+      - patches/**
+
+permissions:
+  contents: read
+
+# One deployment at a time, and a running one is left to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the phone app for a file host
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_DEMO: "1"
+          EXPO_PUBLIC_STATIC_HOST: "1"
+          # Project pages live in a folder named after the repository.
+          EXPO_BASE_URL: /${{ github.event.repository.name }}
+        run: |
+          npx expo export --platform web --output-dir dist
+          # One page for every address: the host answers an unknown path with this file.
+          cp dist/index.html dist/404.html
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: browser
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Download Chromium
+        if: steps.browser.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Install the system libraries Chromium needs
+        if: steps.browser.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Open it from a stand-in file host
+        working-directory: apps/mobile
+        run: node scripts/static-demo-check.mjs dist "/${{ github.event.repository.name }}"
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: apps/mobile/dist
+
+  deploy:
+    name: Publish
+    needs: build
+    # Pages publishes from the default branch only; a run by hand elsewhere stops after the check.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
