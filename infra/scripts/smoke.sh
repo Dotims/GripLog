@@ -32,6 +32,13 @@ fetch --output /dev/null --request POST "$url/api/auth/sign-in/demo" \
 say "a visitor can enter the demo account"
 
 if [[ "${WEB:-true}" != "false" ]]; then
+  # The landing page runs the phone app in a frame, which needs the same isolation as the app.
+  headers=$(fetch --head "$url/" | tr -d '\r' | tr '[:upper:]' '[:lower:]')
+  grep --quiet '^cross-origin-opener-policy: same-origin$' <<< "$headers"
+  grep --quiet '^cross-origin-embedder-policy: credentialless$' <<< "$headers"
+  expect "Open the dashboard demo" "$url/"
+  say "the landing page is served, isolated"
+
   expect "Sign in" "$url/login"
   # Rendered by the web server, which asks the API through the CDN like a browser would.
   expect "Alex Demo" "$url/u/alex"

@@ -235,6 +235,12 @@ describe("the CDN", () => {
     expect(edge.behaviors.map((behavior) => behavior.PathPattern)).toContain("/_next/static/*");
     withWeb.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: "$default" });
   });
+
+  it("tells the dashboard where the phone app is, for the frame on its landing page", () => {
+    synth({ web: true }).main.hasResourceProperties("AWS::Lambda::Function", {
+      Environment: { Variables: Match.objectLike({ PHONE_APP_PATH: "/app/" }) },
+    });
+  });
 });
 
 describe("the fault alarms", () => {

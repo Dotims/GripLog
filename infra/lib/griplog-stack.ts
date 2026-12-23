@@ -11,7 +11,7 @@ import type { Construct } from "constructs";
 
 import { Alarms } from "./alarms";
 import { Database } from "./database";
-import { API_PATHS, Edge, VIEWER_ADDRESS_HEADER } from "./edge";
+import { API_PATHS, APP_PREFIX, Edge, VIEWER_ADDRESS_HEADER } from "./edge";
 
 /** The shared account visitors sign in to. The API keeps it read-only. */
 export const DEMO_EMAIL = "demo@griplog.dev";
@@ -162,6 +162,8 @@ export class GripLogStack extends Stack {
           // Server-side rendering calls the API the way a browser would, through the CDN.
           API_URL: this.edge.url,
           SITE_URL: this.edge.url,
+          // Where the CDN serves the phone app, which the landing page runs in a frame.
+          PHONE_APP_PATH: `/${APP_PREFIX}/`,
           AWS_LWA_ENABLE_COMPRESSION: "true",
         },
       });
