@@ -1,7 +1,7 @@
 diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-sqlite/web/WorkerChannel.ts
 --- a/node_modules/expo-sqlite/web/WorkerChannel.ts
 +++ b/node_modules/expo-sqlite/web/WorkerChannel.ts
-@@ -40,7 +40,7 @@ export function sendWorkerResult({
+@@ -40,7 +40,7 @@
      const resultJson = error != null ? serialize({ error }) : serialize({ result });
      const resultBytes = new TextEncoder().encode(resultJson);
      const length = resultBytes.length;
@@ -10,17 +10,18 @@ diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-s
      resultArray.set(resultBytes, 4);
      Atomics.store(lock, 0, RESOLVED);
    } else {
-@@ -85,6 +85,9 @@ export async function invokeWorkerAsync<T extends SQLiteWorkerMessageType & keyo
+@@ -85,6 +85,10 @@
    return deferred.getPromise();
  }
  
++const SYNC_TIMEOUT_MS = 30_000;
 +let syncLockBuffer: SharedArrayBuffer | null = null;
 +let syncResultBuffer: SharedArrayBuffer | null = null;
 +
  /**
   * For main thread to invoke worker function synchronously.
   */
-@@ -101,9 +104,13 @@ export function invokeWorkerSync<T extends SQLiteWorkerMessageType & keyof Resul
+@@ -101,9 +105,13 @@
    }
  
    const id = messageId++;
@@ -36,3 +37,33 @@ diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-s
    const resultArray = new Uint8Array(resultBuffer);
  
    Atomics.store(lock, 0, PENDING);
+@@ -119,21 +127,18 @@
+   let i = 0;
+   // @ts-expect-error: Remove this when TypeScript supports Atomics.pause
+   const useAtomicsPause = typeof Atomics.pause === 'function';
++  // A spin count is not a time: a million pauses last about 0.2 s, less than one slow commit
++  // on a busy machine. The limit is on the clock, read only now and then to keep the loop tight.
++  const deadline = Date.now() + SYNC_TIMEOUT_MS;
+   while (Atomics.load(lock, 0) === PENDING) {
+-    ++i;
+-
++    // NOTE(kudo): Unfortunate for the busy loop,
++    // because we don't have a way for main thread to yield its execution to other callbacks.
+     if (useAtomicsPause) {
+-      if (i > 1_000_000) {
+-        throw new Error('Sync operation timeout');
+-      }
+       // @ts-expect-error: Remove this when TypeScript supports Atomics.pause
+       Atomics.pause();
+-    } else {
+-      // NOTE(kudo): Unfortunate for the busy loop,
+-      // because we don't have a way for main thread to yield its execution to other callbacks.
+-      if (i > 1000_000_000) {
+-        throw new Error('Sync operation timeout');
+-      }
++    }
++    if ((++i & 0x3fff) === 0 && Date.now() > deadline) {
++      throw new Error('Sync operation timeout');
+     }
+   }
+ 
