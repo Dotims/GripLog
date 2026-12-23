@@ -2,6 +2,7 @@ import type { CatalogueExercise } from "@griplog/catalogue";
 import type { SetType, TrackingType } from "@griplog/core";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
+import { insertMany } from "@/db/bulk";
 import { newId, nowIso } from "@/db/ids";
 import { exercises, keyValue, sets, workoutExercises, workouts } from "@/db/schema";
 import type { Db } from "@/db/types";
@@ -11,22 +12,41 @@ export type { CatalogueExercise } from "@griplog/catalogue";
 
 const CATALOGUE_VERSION_KEY = "catalogue_version";
 
+/** On a new catalogue version the bundled fields replace the stored ones; the rest of the row stays. */
+const CATALOGUE_OVERWRITE = {
+  name: sql`excluded.name`,
+  trackingType: sql`excluded.tracking_type`,
+  category: sql`excluded.category`,
+  equipment: sql`excluded.equipment`,
+  level: sql`excluded.level`,
+  primaryMuscles: sql`excluded.primary_muscles`,
+  secondaryMuscles: sql`excluded.secondary_muscles`,
+  instructions: sql`excluded.instructions`,
+  images: sql`excluded.images`,
+  updatedAt: sql`excluded.updated_at`,
+};
+
 /** Seeds the bundled catalogue once per version, in one transaction. */
 export function seedCatalogue(db: Db, catalogue: readonly CatalogueExercise[], version: string) {
   const current = db.select().from(keyValue).where(eq(keyValue.key, CATALOGUE_VERSION_KEY)).get();
   if (current?.value === version) return false;
 
   const timestamp = nowIso();
+  const rows = catalogue.map((exercise) => ({
+    ...exercise,
+    isCustom: false,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }));
   db.transaction((tx) => {
-    for (const exercise of catalogue) {
-      tx.insert(exercises)
-        .values({ ...exercise, isCustom: false, createdAt: timestamp, updatedAt: timestamp })
-        .onConflictDoUpdate({
-          target: exercises.id,
-          set: { ...exercise, updatedAt: timestamp },
-        })
-        .run();
-    }
+    // Batches: 876 single inserts made the first launch slow, most of all in the browser.
+    insertMany(tx, exercises, rows, (chunk) =>
+      tx
+        .insert(exercises)
+        .values(chunk)
+        .onConflictDoUpdate({ target: exercises.id, set: CATALOGUE_OVERWRITE })
+        .run(),
+    );
     tx.insert(keyValue)
       .values({ key: CATALOGUE_VERSION_KEY, value: version })
       .onConflictDoUpdate({ target: keyValue.key, set: { value: version } })

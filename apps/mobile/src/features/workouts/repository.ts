@@ -1,6 +1,7 @@
 import { findNewRecords, mergeBests, type ExerciseBests, type SetType } from "@griplog/core";
 import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 
+import { insertMany } from "@/db/bulk";
 import { newId, nowIso } from "@/db/ids";
 import { personalRecords, sets, workoutExercises, workoutPhotos, workouts } from "@/db/schema";
 import type { Db } from "@/db/types";
@@ -103,40 +104,39 @@ export function rebuildRecords(tx: Db, exerciseIds: readonly string[]): void {
   const unique = [...new Set(exerciseIds)];
   tx.delete(personalRecords).where(inArray(personalRecords.exerciseId, unique)).run();
 
-  const rows = tx
-    .select({
-      exerciseId: workoutExercises.exerciseId,
-      workoutId: workouts.id,
-      startedAt: workouts.startedAt,
-      setId: sets.id,
-      type: sets.type,
-      weightKg: sets.weightKg,
-      reps: sets.reps,
-    })
-    .from(sets)
-    .innerJoin(workoutExercises, eq(workoutExercises.id, sets.workoutExerciseId))
-    .innerJoin(workouts, eq(workouts.id, workoutExercises.workoutId))
-    .where(and(inArray(workoutExercises.exerciseId, unique), isNull(workouts.deletedAt)))
-    .orderBy(asc(workouts.startedAt), asc(workoutExercises.position), asc(sets.position))
-    .all();
+  const found: (typeof personalRecords.$inferInsert)[] = [];
+  // One exercise per query: in the browser a result has to fit a fixed 1 MB buffer.
+  for (const exerciseId of unique) {
+    const rows = tx
+      .select({
+        workoutId: workouts.id,
+        startedAt: workouts.startedAt,
+        setId: sets.id,
+        type: sets.type,
+        weightKg: sets.weightKg,
+        reps: sets.reps,
+      })
+      .from(sets)
+      .innerJoin(workoutExercises, eq(workoutExercises.id, sets.workoutExerciseId))
+      .innerJoin(workouts, eq(workouts.id, workoutExercises.workoutId))
+      .where(and(eq(workoutExercises.exerciseId, exerciseId), isNull(workouts.deletedAt)))
+      .orderBy(asc(workouts.startedAt), asc(workoutExercises.position), asc(sets.position))
+      .all();
 
-  // One group per exercise per workout; Map keeps insertion order, oldest first.
-  const groups = new Map<string, typeof rows>();
-  for (const row of rows) {
-    const key = `${row.workoutId}:${row.exerciseId}`;
-    const group = groups.get(key);
-    if (group) group.push(row);
-    else groups.set(key, [row]);
-  }
+    // One group per workout; Map keeps insertion order, oldest first.
+    const groups = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const group = groups.get(row.workoutId);
+      if (group) group.push(row);
+      else groups.set(row.workoutId, [row]);
+    }
 
-  const bests = new Map<string, ExerciseBests>();
-  for (const group of groups.values()) {
-    const { exerciseId, workoutId, startedAt } = group[0]!;
-    const previous = bests.get(exerciseId) ?? {};
-    const records = findNewRecords(previous, group);
-    for (const record of records) {
-      tx.insert(personalRecords)
-        .values({
+    let bests: ExerciseBests = {};
+    for (const group of groups.values()) {
+      const { workoutId, startedAt } = group[0]!;
+      const records = findNewRecords(bests, group);
+      for (const record of records) {
+        found.push({
           id: newId(),
           exerciseId,
           workoutId,
@@ -144,11 +144,59 @@ export function rebuildRecords(tx: Db, exerciseIds: readonly string[]): void {
           kind: record.kind,
           value: record.value,
           achievedAt: startedAt,
-        })
-        .run();
+        });
+      }
+      bests = mergeBests(bests, records);
     }
-    bests.set(exerciseId, mergeBests(previous, records));
   }
+  insertMany(tx, personalRecords, found);
+}
+
+/** New workouts in bulk, for seeding: batched inserts without records or the outbox. */
+export function insertWorkoutRows(tx: Db, inputs: readonly WorkoutInput[]): void {
+  insertMany(
+    tx,
+    workouts,
+    inputs.map((input) => ({
+      id: input.id,
+      title: input.title.trim() || "Workout",
+      notes: input.notes,
+      startedAt: input.startedAt,
+      endedAt: input.endedAt,
+      routineId: input.routineId,
+      source: input.source,
+      createdAt: input.endedAt,
+      updatedAt: input.endedAt,
+      deletedAt: null,
+    })),
+  );
+  insertMany(
+    tx,
+    workoutExercises,
+    inputs.flatMap((input) =>
+      input.exercises.map((exercise, position) => ({
+        id: exercise.id,
+        workoutId: input.id,
+        exerciseId: exercise.exerciseId,
+        position,
+        notes: exercise.notes,
+        supersetId: exercise.supersetId,
+      })),
+    ),
+  );
+  insertMany(
+    tx,
+    sets,
+    inputs.flatMap((input) =>
+      input.exercises.flatMap((exercise) =>
+        exercise.sets.map((set, position) => ({
+          ...set,
+          workoutExerciseId: exercise.id,
+          position,
+        })),
+      ),
+    ),
+  );
 }
 
 /** One transaction: the rows, the records and the outbox entry. */
