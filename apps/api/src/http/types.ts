@@ -8,5 +8,7 @@ export type AppEnv = {
   Variables: {
     db: Database;
     user: SessionUser | null;
+    /** May this caller write rows with ids from the demo range? Only the demo account, where one is set. */
+    ownsDemoIds: boolean;
   };
 };

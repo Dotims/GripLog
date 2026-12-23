@@ -1,3 +1,4 @@
+import { isDemoId } from "@griplog/core";
 import type {
   SyncChange,
   SyncCustomExercise,
@@ -188,11 +189,26 @@ function applyChange(tx: Transaction, userId: string, change: SyncChange): Promi
   }
 }
 
-/** One transaction per batch, idempotent by change id, serialised per user by an advisory lock. */
+/** True when the change names a row, or a row inside it, by an id from the demo range. */
+function usesDemoIds(change: SyncChange): boolean {
+  if (change.entity === "profile") return false;
+  if (isDemoId(change.data.id)) return true;
+  if (change.entity === "exercise") return false;
+  return change.data.exercises.some(
+    (exercise) => isDemoId(exercise.id) || exercise.sets.some((set) => isDemoId(set.id)),
+  );
+}
+
+/**
+ * One transaction per batch, idempotent by change id, serialised per user by an advisory lock.
+ * `ownsDemoIds` is false for everyone but the demo account: its ids can be worked out by anyone,
+ * and whoever wrote one first would keep the demo data from ever landing on it.
+ */
 export async function applyPush(
   db: Database,
   userId: string,
   changes: SyncChange[],
+  ownsDemoIds = true,
 ): Promise<SyncPushResponse> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
@@ -213,7 +229,8 @@ export async function applyPush(
         response.skipped.push(change.changeId);
         continue;
       }
-      const written = await applyChange(tx, userId, change);
+      const written =
+        (ownsDemoIds || !usesDemoIds(change)) && (await applyChange(tx, userId, change));
       await tx.insert(appliedChanges).values({ changeId: change.changeId, userId });
       seen.add(change.changeId);
       (written ? response.applied : response.skipped).push(change.changeId);

@@ -1,3 +1,4 @@
+import { demoId, type SyncWorkout } from "@griplog/core";
 import { eq } from "drizzle-orm";
 import { parse } from "graphql";
 import { describe, expect, it } from "vitest";
@@ -280,6 +281,44 @@ describe("shared demo account", () => {
     });
 
     expect(await liked.json()).toEqual({ data: { likeWorkout: { likedByMe: true } } });
+  });
+});
+
+describe("demo ids", () => {
+  const DEMO = "demo@example.com";
+  const SEED_TOKEN = "seed-token-for-tests-0123456789";
+  const { app, signUp } = setupTestApp({ env: { DEMO_EMAIL: DEMO, SEED_TOKEN } });
+  const { app: withoutDemo, signUp: register } = setupTestApp();
+  async function push(target: typeof app, headers: Record<string, string>, data: SyncWorkout) {
+    const response = await target.request("/sync/push", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ changes: [change(data)] }),
+    });
+    return (await response.json()) as { applied: string[]; skipped: string[] };
+  }
+
+  it("cannot be taken by another account before the demo data lands on them", async () => {
+    const demo = await signUp(DEMO);
+    const mallory = await signUp("mallory@example.com");
+    const nextWeek = workout({ id: demoId("workout", "upper-a-9999") });
+    const inside = workout();
+    inside.exercises[0]!.sets[0]!.id = demoId("workout", "upper-a-9999", 0, 0);
+
+    // Anyone can work the ids out from the public generator; the server keeps the range.
+    expect((await push(app, mallory.headers, nextWeek)).skipped).toHaveLength(1);
+    expect((await push(app, mallory.headers, inside)).skipped).toHaveLength(1);
+    expect((await push(app, mallory.headers, workout())).applied).toHaveLength(1);
+
+    const seeded = await push(app, { ...demo.headers, "x-seed-token": SEED_TOKEN }, nextWeek);
+    expect(seeded.applied).toHaveLength(1);
+  });
+
+  it("are ordinary ids on a server without a demo account", async () => {
+    const ada = await register("ada@example.com");
+    const data = workout({ id: demoId("workout", "upper-a-9999") });
+
+    expect((await push(withoutDemo, ada.headers, data)).applied).toHaveLength(1);
   });
 });
 

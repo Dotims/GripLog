@@ -19,7 +19,7 @@ export const syncRoutes = new Hono<AppEnv>()
   .use(requireUser)
   .post("/push", zValidator("json", syncPushRequestSchema), async (c) => {
     const { changes } = c.req.valid("json");
-    return c.json(await applyPush(c.var.db, c.var.user!.id, changes));
+    return c.json(await applyPush(c.var.db, c.var.user!.id, changes, c.var.ownsDemoIds));
   })
   .get("/pull", zValidator("query", pullQuery), async (c) => {
     const { cursor, limit } = c.req.valid("query");

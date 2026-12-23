@@ -117,6 +117,7 @@ export function createApp({
     c.set("db", db);
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
     c.set("user", session?.user ?? null);
+    c.set("ownsDemoIds", !demoEmail || session?.user.email === demoEmail);
     await next();
   });
 

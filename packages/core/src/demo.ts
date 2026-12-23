@@ -369,6 +369,13 @@ const DELOAD_EVERY = 8;
 const DELOAD_PHASE = 3;
 
 /** Small seeded generator (mulberry32), so the same day always gets the same history. */
+/** Every demo id starts with this, so a server can keep the whole range for its demo account. */
+const DEMO_ID_PREFIX = "de300000-";
+
+export function isDemoId(id: string): boolean {
+  return id.startsWith(DEMO_ID_PREFIX);
+}
+
 /** A UUID that follows from its parts: the phone and the server give one session one id. */
 export function demoId(...parts: (string | number)[]): string {
   const text = ["griplog-demo", ...parts].join("/");
@@ -393,7 +400,7 @@ export function demoId(...parts: (string | number)[]): string {
     .map((word) => (word >>> 0).toString(16).padStart(8, "0"))
     .join("");
   // Shaped as a version 4 UUID, which is what the sync contract accepts.
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
+  return `${DEMO_ID_PREFIX}${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
 }
 
 function random(seed: number): () => number {
