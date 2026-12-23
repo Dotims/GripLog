@@ -77,6 +77,32 @@ export function musclesWorked(exercises: readonly WorkedExercise[]): WorkedMuscl
     .map(([slug, value]) => ({ slug, intensity: value >= top / 2 ? 2 : 1 }));
 }
 
+const NAMES: Record<MuscleSlug, string> = {
+  abs: "abs",
+  adductors: "adductors",
+  biceps: "biceps",
+  calves: "calves",
+  chest: "chest",
+  deltoids: "shoulders",
+  forearm: "forearms",
+  gluteal: "glutes",
+  hamstring: "hamstrings",
+  "lower-back": "lower back",
+  neck: "neck",
+  obliques: "obliques",
+  quadriceps: "quads",
+  trapezius: "traps",
+  triceps: "triceps",
+  "upper-back": "upper back",
+};
+
+/** Names for a legend, hardest worked first: "Quads, glutes, hamstrings". */
+export function muscleNames(muscles: readonly WorkedMuscle[], intensity: 1 | 2): string {
+  const names = muscles.filter((m) => m.intensity === intensity).map((m) => NAMES[m.slug]);
+  const line = names.join(", ");
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
 /** The view that shows most of the main work. */
 export function bestSide(muscles: readonly WorkedMuscle[]): "front" | "back" {
   let front = 0;

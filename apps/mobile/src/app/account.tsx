@@ -6,14 +6,12 @@ import { StyleSheet, View } from "react-native";
 import {
   AppText,
   Button,
-  Card,
   Screen,
   SectionLabel,
   SegmentedControl,
-  Stat,
   TextField,
 } from "@/components/ui";
-import { Colors, Spacing } from "@/constants/theme";
+import { Colors, Spacing, tabular } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { useLiveQuery } from "@/db/use-live-query";
 import { syncOutbox } from "@/db/schema";
@@ -35,7 +33,7 @@ const MODES = [
 export default function AccountScreen() {
   const { user } = useSession();
   return (
-    <Screen scroll edges={[]}>
+    <Screen scroll edges={[]} contentContainerStyle={styles.content}>
       {user ? <SignedIn /> : IS_STATIC_HOST ? <NoServer /> : <SignInForm />}
     </Screen>
   );
@@ -44,13 +42,15 @@ export default function AccountScreen() {
 /** A build on a file host has no server, so there is nothing to sign in to. */
 function NoServer() {
   return (
-    <Card style={styles.card}>
-      <AppText variant="heading">This copy runs without a server</AppText>
+    <View style={styles.block}>
+      <AppText variant="title" accessibilityRole="header">
+        This copy runs without a server
+      </AppText>
       <AppText color={Colors.muted}>
         Everything here is kept by SQLite inside this browser tab. Accounts, sync between devices
         and the Friends feed need the GripLog server, which the installed app talks to.
       </AppText>
-    </Card>
+    </View>
   );
 }
 
@@ -74,39 +74,52 @@ function SignInForm() {
   return (
     <>
       {IS_DEMO_BUILD ? <DemoAccountCard /> : null}
-      <Card style={styles.card}>
-        <AppText variant="heading">Your data stays on this phone</AppText>
+      <View style={styles.block}>
+        <AppText variant="title" accessibilityRole="header">
+          Your data stays on this phone
+        </AppText>
         <AppText color={Colors.muted}>
           An account is optional. It backs your workouts up, keeps them in sync across devices and
           lets friends follow your training.
         </AppText>
-      </Card>
-      <SegmentedControl options={MODES} value={mode} onChange={setMode} />
-      {mode === "signUp" ? (
+      </View>
+      <View style={styles.form}>
+        <SegmentedControl options={MODES} value={mode} onChange={setMode} />
+        {mode === "signUp" ? (
+          <TextField
+            label="Name"
+            value={name}
+            onChangeText={setName}
+            autoCapitalize="words"
+            autoComplete="name"
+          />
+        ) : null}
         <TextField
-          label="Name"
-          value={name}
-          onChangeText={setName}
-          autoCapitalize="words"
-          autoComplete="name"
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
         />
-      ) : null}
-      <TextField
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-      />
-      <TextField
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete={mode === "signUp" ? "new-password" : "password"}
-      />
-      {submit.error ? <AppText color={Colors.error}>{readableError(submit.error)}</AppText> : null}
+        <TextField
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete={mode === "signUp" ? "new-password" : "password"}
+        />
+        {mode === "signUp" ? (
+          <AppText variant="label" color={Colors.muted}>
+            At least 8 characters.
+          </AppText>
+        ) : null}
+        {submit.error ? (
+          <AppText color={Colors.error} accessibilityRole="alert">
+            {readableError(submit.error)}
+          </AppText>
+        ) : null}
+      </View>
       <Button
         label={mode === "signIn" ? "Sign in" : "Create account"}
         size="lg"
@@ -130,72 +143,104 @@ function SignedIn() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["feed"] }),
   });
 
+  const lastSync =
+    status === "syncing"
+      ? "Now"
+      : lastSyncedAt
+        ? formatTime(new Date(lastSyncedAt).toISOString())
+        : "Not yet";
+
   return (
     <>
-      <Card style={styles.card}>
+      <View style={styles.block}>
         <AppText variant="label" color={Colors.muted}>
           Signed in as
         </AppText>
-        <AppText variant="title">{user?.name}</AppText>
+        <AppText variant="title" accessibilityRole="header">
+          {user?.name}
+        </AppText>
         <AppText color={Colors.muted}>{user?.email}</AppText>
-      </Card>
+      </View>
 
-      <SectionLabel>Sync</SectionLabel>
-      <Card style={styles.stats}>
-        <Stat label="Waiting" value={String(pending)} unit={pending === 1 ? "change" : "changes"} />
-        <Stat
-          label="Last sync"
-          value={
-            status === "syncing"
-              ? "now"
-              : lastSyncedAt
-                ? formatTime(new Date(lastSyncedAt).toISOString())
-                : "-"
-          }
-        />
-      </Card>
-      {blocked > 0 ? (
-        <AppText color={Colors.muted}>
-          {blocked} {blocked === 1 ? "change has" : "changes have"} values the server does not
-          accept and {blocked === 1 ? "waits" : "wait"} until you edit{" "}
-          {blocked === 1 ? "it" : "them"}.
-        </AppText>
-      ) : null}
-      {readOnly ? (
-        <AppText color={Colors.muted}>
-          This is the shared demo account. It can be read by everyone and changed by no one, so what
-          you log stays on this device.
-        </AppText>
-      ) : null}
-      {status === "error" && lastError ? (
-        <View style={styles.error}>
-          <CloudUpload color={Colors.error} size={18} strokeWidth={2} />
-          <AppText color={Colors.error} style={styles.flex}>
-            {lastError}. Changes stay queued and go out next time.
-          </AppText>
+      <View style={styles.form}>
+        <SectionLabel>Sync</SectionLabel>
+        <View>
+          <View style={styles.fact}>
+            <AppText color={Colors.muted} style={styles.flex}>
+              Waiting to go out
+            </AppText>
+            <AppText variant="bold" style={tabular}>
+              {pending} {pending === 1 ? "change" : "changes"}
+            </AppText>
+          </View>
+          <View style={[styles.fact, styles.divider]}>
+            <AppText color={Colors.muted} style={styles.flex}>
+              Last sync
+            </AppText>
+            <AppText variant="bold" style={tabular}>
+              {lastSync}
+            </AppText>
+          </View>
         </View>
-      ) : null}
-      <Button
-        label="Sync now"
-        icon={RefreshCw}
-        size="lg"
-        loading={syncNow.isPending || status === "syncing"}
-        onPress={() => syncNow.mutate()}
-      />
-      <Button label="Sign out" icon={LogOut} variant="danger" onPress={signOut} />
+        {blocked > 0 ? (
+          <AppText color={Colors.muted}>
+            {blocked} {blocked === 1 ? "change has" : "changes have"} values the server does not
+            accept and {blocked === 1 ? "waits" : "wait"} until you edit{" "}
+            {blocked === 1 ? "it" : "them"}.
+          </AppText>
+        ) : null}
+        {readOnly ? (
+          <AppText color={Colors.muted}>
+            This is the shared demo account. It can be read by everyone and changed by no one, so
+            what you log stays on this device.
+          </AppText>
+        ) : null}
+        {status === "error" && lastError ? (
+          <View style={styles.error} accessibilityRole="alert">
+            <CloudUpload color={Colors.error} size={18} strokeWidth={2} />
+            <AppText color={Colors.error} style={styles.flex}>
+              {lastError}. Changes stay queued and go out next time.
+            </AppText>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.actions}>
+        <Button
+          label="Sync now"
+          icon={RefreshCw}
+          size="lg"
+          loading={syncNow.isPending || status === "syncing"}
+          onPress={() => syncNow.mutate()}
+        />
+        <Button label="Sign out" icon={LogOut} variant="danger" onPress={signOut} />
+      </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: Spacing.lg,
-    gap: Spacing.sm,
+  content: {
+    gap: Spacing.xl,
   },
-  stats: {
-    flexDirection: "row",
-    padding: Spacing.lg,
+  block: {
+    gap: Spacing.xs,
+  },
+  form: {
     gap: Spacing.md,
+  },
+  fact: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+  },
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
+  },
+  actions: {
+    gap: Spacing.sm,
   },
   error: {
     flexDirection: "row",

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Circle, Line, Path } from "react-native-svg";
 
 import { AppText } from "@/components/ui";
 import { Colors } from "@/constants/theme";
@@ -31,11 +31,19 @@ export function LineChart({ points, height = 170, formatValue }: LineChartProps)
   const line = points
     .map((point, index) => `${index === 0 ? "M" : "L"}${x(index)},${y(point.value)}`)
     .join(" ");
-  const area = `${line} L${x(points.length - 1)},${height} L${x(0)},${height} Z`;
   const last = points.at(-1);
 
   return (
-    <View style={styles.wrapper}>
+    <View
+      style={styles.wrapper}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={
+        last
+          ? `Chart of ${points.length} sessions, from ${formatValue(min)} to ${formatValue(max)}. Latest ${formatValue(last.value)}.`
+          : undefined
+      }
+    >
       <View style={styles.header}>
         <AppText variant="label" color={Colors.muted}>
           Low {formatValue(min)}
@@ -48,12 +56,6 @@ export function LineChart({ points, height = 170, formatValue }: LineChartProps)
         {width > 0 && last ? (
           <Animated.View entering={FadeIn.duration(250)}>
             <Svg width={width} height={height}>
-              <Defs>
-                <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={Colors.accent} stopOpacity={0.28} />
-                  <Stop offset="1" stopColor={Colors.accent} stopOpacity={0} />
-                </LinearGradient>
-              </Defs>
               {[0.25, 0.5, 0.75].map((fraction) => (
                 <Line
                   key={fraction}
@@ -65,26 +67,32 @@ export function LineChart({ points, height = 170, formatValue }: LineChartProps)
                   strokeWidth={1}
                 />
               ))}
-              <Path d={area} fill="url(#area)" />
               <Path
                 d={line}
                 fill="none"
-                stroke={Colors.accent}
-                strokeWidth={2.5}
+                stroke={Colors.text}
+                strokeWidth={2}
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
-              <Circle cx={x(points.length - 1)} cy={y(last.value)} r={9} fill={Colors.accentSoft} />
-              <Circle cx={x(points.length - 1)} cy={y(last.value)} r={4.5} fill={Colors.accent} />
+              {/* The newest session is the one point in the accent. */}
+              <Circle
+                cx={x(points.length - 1)}
+                cy={y(last.value)}
+                r={5}
+                fill={Colors.accent}
+                stroke={Colors.background}
+                strokeWidth={2}
+              />
             </Svg>
           </Animated.View>
         ) : null}
       </View>
       <View style={styles.header}>
-        <AppText variant="label" color={Colors.faint}>
+        <AppText variant="caption" color={Colors.muted}>
           {points[0]?.label}
         </AppText>
-        <AppText variant="label" color={Colors.faint}>
+        <AppText variant="caption" color={Colors.muted}>
           {last?.label}
         </AppText>
       </View>

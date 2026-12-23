@@ -58,7 +58,11 @@ export function RestTimerBar({ bottomInset }: { bottomInset: number }) {
       <View style={styles.bar}>
         <Animated.View style={[styles.progress, progressStyle]} />
         <View style={styles.row}>
-          <View>
+          <View
+            accessible
+            accessibilityRole="timer"
+            accessibilityLabel={`Rest, ${formatClock(Math.ceil(remaining))} left`}
+          >
             <AppText variant="caption" color={Colors.muted}>
               Rest
             </AppText>
@@ -67,7 +71,7 @@ export function RestTimerBar({ bottomInset }: { bottomInset: number }) {
           <View style={styles.actions}>
             <TimerButton label="-15" onPress={() => adjustRest(-15)} />
             <TimerButton label="+15" onPress={() => adjustRest(15)} />
-            <TimerButton label="Skip" onPress={skipRest} accent />
+            <TimerButton label="Skip" onPress={skipRest} />
           </View>
         </View>
       </View>
@@ -75,25 +79,17 @@ export function RestTimerBar({ bottomInset }: { bottomInset: number }) {
   );
 }
 
-function TimerButton({
-  label,
-  onPress,
-  accent = false,
-}: {
-  label: string;
-  onPress: () => void;
-  accent?: boolean;
-}) {
+function TimerButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={label === "Skip" ? "Skip rest" : `${label} seconds`}
-      style={({ pressed }) => [styles.button, accent && styles.accent, pressed && { opacity: 0.7 }]}
+      accessibilityLabel={
+        label === "Skip" ? "Skip rest" : `${label.startsWith("-") ? "Subtract" : "Add"} 15 seconds`
+      }
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
-      <AppText variant="bold" color={accent ? Colors.accentInk : Colors.text}>
-        {label}
-      </AppText>
+      <AppText variant="bold">{label}</AppText>
     </Pressable>
   );
 }
@@ -125,7 +121,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: Spacing.lg,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
   },
   actions: {
     flexDirection: "row",
@@ -133,14 +130,14 @@ const styles = StyleSheet.create({
   },
   button: {
     minWidth: 56,
-    height: 40,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
     backgroundColor: Colors.surfaceAlt,
-    borderRadius: Radii.md,
+    borderRadius: Radii.sm,
   },
-  accent: {
-    backgroundColor: Colors.accent,
+  pressed: {
+    backgroundColor: Colors.surfacePressed,
   },
 });

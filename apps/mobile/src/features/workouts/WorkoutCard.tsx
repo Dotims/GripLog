@@ -61,7 +61,7 @@ export function WorkoutCard({
           </AppText>
         </View>
         <View style={styles.line}>
-          <AppText variant="label" color={Colors.muted} style={[styles.flex, tabular]}>
+          <AppText variant="label" color={Colors.muted} style={styles.flex}>
             {summaryLine(summary, unit)}
           </AppText>
           {summary.records > 0 ? (

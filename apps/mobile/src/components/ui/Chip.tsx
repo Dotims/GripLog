@@ -7,31 +7,27 @@ import { PressableScale } from "./PressableScale";
 
 type ChipProps = {
   label: string;
-  selected?: boolean;
-  onPress?: () => void;
-  tone?: "accent" | "gold" | "light";
+  selected: boolean;
+  onPress: () => void;
 };
 
-const SELECTED = {
-  accent: { background: Colors.accentSoft, ink: Colors.accent },
-  gold: { background: Colors.goldSoft, ink: Colors.gold },
-  light: { background: Colors.text, ink: Colors.background },
-} as const;
-
-export function Chip({ label, selected = false, onPress, tone = "light" }: ChipProps) {
-  const colors = selected
-    ? SELECTED[tone]
-    : { background: Colors.surfaceRaised, ink: Colors.muted };
+/** A filter you can tap. Facts that cannot be tapped are plain text, not chips. */
+export function Chip({ label, selected, onPress }: ChipProps) {
   return (
     <PressableScale
       onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : "text"}
+      accessibilityRole="button"
       accessibilityState={{ selected }}
+      hitSlop={{ top: 6, bottom: 6 }}
       scaleTo={0.94}
-      style={[styles.chip, { backgroundColor: colors.background }]}
+      style={[styles.chip, selected && styles.selected]}
     >
-      <AppText variant="label" color={colors.ink} numberOfLines={1} style={styles.text}>
+      <AppText
+        variant="label"
+        color={selected ? Colors.background : Colors.muted}
+        numberOfLines={1}
+        style={styles.text}
+      >
         {label}
       </AppText>
     </PressableScale>
@@ -44,6 +40,10 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     paddingHorizontal: 12,
     paddingVertical: 7,
+    backgroundColor: Colors.surfaceRaised,
+  },
+  selected: {
+    backgroundColor: Colors.text,
   },
   text: {
     textTransform: "capitalize",

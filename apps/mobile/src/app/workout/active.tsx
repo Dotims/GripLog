@@ -13,15 +13,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useShallow } from "zustand/react/shallow";
 
-import {
-  Button,
-  Card,
-  EmptyState,
-  IconButton,
-  KeyboardToolbar,
-  Screen,
-  Stat,
-} from "@/components/ui";
+import { AppText, Button, EmptyState, IconButton, KeyboardToolbar, Screen } from "@/components/ui";
 import { Colors, Fonts, Spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { nowIso } from "@/db/ids";
@@ -136,36 +128,34 @@ export default function ActiveWorkoutScreen() {
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           automaticallyAdjustKeyboardInsets
         >
-          <TextInput
-            value={title}
-            onChangeText={rename}
-            style={styles.title}
-            placeholder="Workout title"
-            placeholderTextColor={Colors.faint}
-            selectionColor={Colors.accent}
-            keyboardAppearance="dark"
-            accessibilityLabel="Workout title"
-          />
-          <TextInput
-            value={notes ?? ""}
-            onChangeText={setNotes}
-            style={styles.notes}
-            placeholder="How did it feel?"
-            placeholderTextColor={Colors.faint}
-            selectionColor={Colors.accent}
-            keyboardAppearance="dark"
-            multiline
-          />
-
-          <Card style={styles.stats}>
-            <Stat
-              label="Volume"
-              value={formatNumber(toDisplayWeight(totals.volumeKg, unit), 0)}
-              unit={unit}
+          <View style={styles.intro}>
+            <TextInput
+              value={title}
+              onChangeText={rename}
+              style={styles.title}
+              placeholder="Workout title"
+              placeholderTextColor={Colors.muted}
+              selectionColor={Colors.accent}
+              keyboardAppearance="dark"
+              accessibilityLabel="Workout title"
             />
-            <Stat label="Sets done" value={String(totals.sets)} />
-            <Stat label="Exercises" value={String(exerciseIds.length)} />
-          </Card>
+            <AppText variant="label" color={Colors.muted}>
+              {formatNumber(toDisplayWeight(totals.volumeKg, unit), 0)} {unit} · {totals.sets}{" "}
+              {totals.sets === 1 ? "set" : "sets"} done · {exerciseIds.length}{" "}
+              {exerciseIds.length === 1 ? "exercise" : "exercises"}
+            </AppText>
+            <TextInput
+              value={notes ?? ""}
+              onChangeText={setNotes}
+              style={styles.notes}
+              placeholder="How did it feel?"
+              placeholderTextColor={Colors.muted}
+              selectionColor={Colors.accent}
+              keyboardAppearance="dark"
+              accessibilityLabel="Workout notes"
+              multiline
+            />
+          </View>
 
           {exerciseIds.map((id, index) => (
             <Animated.View key={id} entering={FadeInDown.duration(250)}>
@@ -178,16 +168,20 @@ export default function ActiveWorkoutScreen() {
             </Animated.View>
           ))}
 
-          <Button
-            label="Add exercise"
-            icon={Plus}
-            size="lg"
-            onPress={() =>
-              router.push({ pathname: "/workout/pick-exercise", params: { target: "workout" } })
-            }
-            testID="add-exercise"
-          />
-          <Button label="Discard workout" icon={Trash2} variant="danger" onPress={discard} />
+          <View style={styles.footer}>
+            {/* Grey once there are exercises: Finish is the one red button of this screen. */}
+            <Button
+              label="Add exercise"
+              icon={Plus}
+              size="lg"
+              variant="secondary"
+              onPress={() =>
+                router.push({ pathname: "/workout/pick-exercise", params: { target: "workout" } })
+              }
+              testID="add-exercise"
+            />
+            <Button label="Discard workout" icon={Trash2} variant="danger" onPress={discard} />
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -205,7 +199,7 @@ const styles = StyleSheet.create({
   empty: {
     flex: 1,
     justifyContent: "center",
-    padding: Spacing.lg,
+    padding: Spacing.gutter,
     backgroundColor: Colors.background,
   },
   flex: {
@@ -215,15 +209,25 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
+    paddingLeft: Spacing.gutter - 10,
+    paddingRight: Spacing.gutter,
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: Colors.hairline,
     backgroundColor: Colors.background,
   },
+  // Exercise blocks run edge to edge; the rest keeps the screen margin.
   content: {
-    padding: Spacing.lg,
-    gap: Spacing.lg,
+    paddingTop: Spacing.lg,
+  },
+  intro: {
+    paddingHorizontal: Spacing.gutter,
+    gap: Spacing.xs,
+  },
+  footer: {
+    paddingHorizontal: Spacing.gutter,
+    paddingTop: Spacing.lg,
+    gap: Spacing.sm,
   },
   title: {
     color: Colors.text,
@@ -233,15 +237,10 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   notes: {
-    marginTop: -Spacing.sm,
+    marginTop: Spacing.xs,
     color: Colors.text,
     fontFamily: Fonts.regular,
     fontSize: 15,
     paddingVertical: 0,
-  },
-  stats: {
-    flexDirection: "row",
-    padding: Spacing.lg,
-    gap: Spacing.md,
   },
 });

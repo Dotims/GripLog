@@ -13,27 +13,14 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { AppText, DurationInput, NumberInput, OptionsSheet, SwipeToDelete } from "@/components/ui";
-import { Colors, Radii } from "@/constants/theme";
+import { Colors, Radii, Spacing } from "@/constants/theme";
 import type { PreviousSet } from "@/features/exercises/repository";
 import { playSound } from "@/lib/sounds";
 
 import { columnsFor, formatPrevious, type SetColumn } from "./columns";
+import { SET_LABEL_WIDTH, SET_TYPE_LABELS, SetTypeLabel } from "./SetTypeLabel";
 import type { DraftSet } from "./store";
 import { useActiveWorkout } from "./use-active-workout";
-
-export const SET_TYPE_STYLES = {
-  normal: { background: Colors.surfaceAlt, ink: Colors.text },
-  warmup: { background: Colors.goldSoft, ink: Colors.gold },
-  dropset: { background: "rgba(140, 120, 255, 0.16)", ink: "#A99BFF" },
-  failure: { background: Colors.accentSoft, ink: Colors.accent },
-} as const;
-
-export const SET_TYPE_LABELS = {
-  normal: "Normal set",
-  warmup: "Warm-up",
-  dropset: "Drop set",
-  failure: "To failure",
-} as const;
 
 const RPE_VALUES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -80,17 +67,16 @@ export function SetRow({
   }, [completed, done]);
 
   const rowStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(done.value, [0, 1], [Colors.surface, Colors.successRow]),
+    backgroundColor: interpolateColor(done.value, [0, 1], [Colors.background, Colors.successRow]),
   }));
   const checkStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(done.value, [0, 1], [Colors.surfaceAlt, Colors.success]),
+    backgroundColor: interpolateColor(done.value, [0, 1], [Colors.surfaceRaised, Colors.success]),
     transform: [{ scale: checkScale.value }],
   }));
 
   if (!set) return null;
 
   const columns = columnsFor(trackingType, unit);
-  const typeStyle = SET_TYPE_STYLES[set.type];
 
   const fillFromPrevious = () => {
     if (!previous) return;
@@ -122,17 +108,11 @@ export function SetRow({
     <>
       <SwipeToDelete onDelete={() => removeSet(exerciseId, setId)} accessibilityLabel="Delete set">
         <Animated.View style={[styles.row, rowStyle]} testID={`set-row-${setId}`}>
-          <Pressable
+          <SetTypeLabel
+            label={setLabel(set.type, workingIndex)}
             onPress={() => setMenu("type")}
-            accessibilityRole="button"
             accessibilityLabel={`Set ${setLabel(set.type, workingIndex)} options`}
-            hitSlop={4}
-            style={[styles.label, { backgroundColor: typeStyle.background }]}
-          >
-            <AppText variant="bold" color={typeStyle.ink} style={styles.labelText}>
-              {setLabel(set.type, workingIndex)}
-            </AppText>
-          </Pressable>
+          />
 
           <Pressable
             onPress={fillFromPrevious}
@@ -143,8 +123,8 @@ export function SetRow({
               {formatPrevious(previous, trackingType, unit)}
             </AppText>
             {set.rpe !== null ? (
-              <AppText variant="label" color={Colors.accent}>
-                @{set.rpe}
+              <AppText variant="caption" color={Colors.muted}>
+                RPE {set.rpe}
               </AppText>
             ) : null}
           </Pressable>
@@ -180,13 +160,13 @@ export function SetRow({
             accessibilityState={{ checked: set.completed }}
             accessibilityLabel="Complete set"
             testID={`complete-${setId}`}
-            hitSlop={6}
+            hitSlop={{ top: 5, bottom: 5, left: 4, right: 8 }}
           >
             <Animated.View style={[styles.check, checkStyle]}>
               <Check
-                color={set.completed ? Colors.background : Colors.faint}
+                color={set.completed ? Colors.background : Colors.muted}
                 size={18}
-                strokeWidth={3.5}
+                strokeWidth={3}
               />
             </Animated.View>
           </Pressable>
@@ -228,33 +208,25 @@ export function SetRow({
 }
 
 export const SET_ROW_COLUMNS = {
-  label: 34,
-  check: 38,
+  label: SET_LABEL_WIDTH,
+  check: 40,
   input: 64,
 };
 
 const styles = StyleSheet.create({
+  // Full width of the screen, so a done set is a green band from edge to edge.
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.gutter,
     paddingVertical: 5,
-  },
-  label: {
-    width: SET_ROW_COLUMNS.label,
-    height: 30,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radii.sm,
-    borderCurve: "continuous",
-  },
-  labelText: {
-    fontSize: 14,
   },
   previous: {
     flex: 1,
     minWidth: 0,
+    minHeight: 40,
+    justifyContent: "center",
   },
   input: {
     width: SET_ROW_COLUMNS.input,
@@ -264,7 +236,7 @@ const styles = StyleSheet.create({
   },
   check: {
     width: SET_ROW_COLUMNS.check,
-    height: 34,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radii.sm,

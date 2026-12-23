@@ -1,4 +1,4 @@
-import { bestSide, musclesWorked } from "./muscles";
+import { bestSide, muscleNames, musclesWorked } from "./muscles";
 
 const bench = { primaryMuscles: ["chest"], secondaryMuscles: ["shoulders", "triceps"], sets: 4 };
 const row = { primaryMuscles: ["middle back"], secondaryMuscles: ["biceps", "lats"], sets: 3 };
@@ -32,5 +32,17 @@ describe("bestSide", () => {
   it("turns the body around for a back day", () => {
     expect(bestSide(musclesWorked([row]))).toBe("back");
     expect(bestSide(musclesWorked([bench]))).toBe("front");
+  });
+});
+
+describe("muscleNames", () => {
+  it("lists the main muscles and the helpers apart, hardest worked first", () => {
+    const muscles = musclesWorked([bench, row, curl]);
+    expect(muscleNames(muscles, 2)).toBe("Upper back, chest, biceps");
+    expect(muscleNames(muscles, 1)).toBe("Shoulders, triceps, forearms");
+  });
+
+  it("is empty when nothing was worked at that level", () => {
+    expect(muscleNames(musclesWorked([bench]), 1)).toBe("");
   });
 });

@@ -28,7 +28,7 @@ export function ActiveWorkoutBar() {
       >
         <View style={styles.dot} />
         <View style={styles.text}>
-          <AppText variant="caption" color={Colors.accent}>
+          <AppText variant="caption" color={Colors.muted}>
             Workout in progress
           </AppText>
           <AppText variant="bold" numberOfLines={1}>

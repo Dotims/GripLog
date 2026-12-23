@@ -2,7 +2,7 @@ import { formatNumber, HevyImportError, parseHevyCsv } from "@griplog/core";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { useRouter } from "expo-router";
-import { CheckCircle2, FileUp, X } from "lucide-react-native";
+import { FileUp, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -10,12 +10,11 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import {
   AppText,
   Button,
-  Card,
+  Figures,
   IconButton,
   Screen,
   ScreenHeader,
   SectionLabel,
-  Stat,
 } from "@/components/ui";
 import { Colors, Spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -91,7 +90,7 @@ export default function ImportScreen() {
   };
 
   return (
-    <Screen scroll sheet>
+    <Screen scroll sheet contentContainerStyle={styles.content}>
       <ScreenHeader
         title="Import from Hevy"
         right={<IconButton icon={X} label="Close" onPress={() => router.back()} />}
@@ -99,21 +98,17 @@ export default function ImportScreen() {
 
       {step.kind === "pick" || step.kind === "error" ? (
         <>
-          <Card style={styles.card}>
-            <AppText variant="heading">Import a Hevy export</AppText>
-            <AppText color={Colors.muted}>
-              In Hevy open Profile, Settings, Export &amp; Import Data, then Export Workouts. Pick
-              the CSV file here. Workouts you imported before are skipped, so running it again is
-              safe.
-            </AppText>
-          </Card>
+          <AppText color={Colors.muted}>
+            In Hevy open Profile, Settings, Export &amp; Import Data, then Export Workouts. Pick the
+            CSV file here. Workouts you imported before are skipped, so running it again is safe.
+          </AppText>
           {step.kind === "error" ? (
-            <Card style={[styles.card, styles.error]}>
-              <AppText variant="label" color={Colors.error}>
+            <View style={styles.message} accessibilityRole="alert">
+              <AppText variant="bold" color={Colors.error}>
                 Could not read the file
               </AppText>
               <AppText>{step.message}</AppText>
-            </Card>
+            </View>
           ) : null}
           <Button
             label="Choose CSV file"
@@ -128,14 +123,21 @@ export default function ImportScreen() {
 
       {step.kind === "review" ? (
         <Animated.View entering={FadeIn} style={styles.stack}>
-          <AppText variant="label" color={Colors.muted}>
-            {step.fileName}
-          </AppText>
-          <Card style={styles.stats}>
-            <Stat label="Workouts" value={formatNumber(step.plan.workouts.length, 0)} />
-            <Stat label="Sets" value={formatNumber(step.plan.setCount, 0)} />
-            <Stat label="Already in" value={formatNumber(step.plan.duplicates, 0)} />
-          </Card>
+          <View style={styles.message}>
+            <AppText variant="label" color={Colors.muted}>
+              {step.fileName}
+            </AppText>
+            <Figures
+              items={[
+                {
+                  label: step.plan.workouts.length === 1 ? "Workout" : "Workouts",
+                  value: formatNumber(step.plan.workouts.length, 0),
+                },
+                { label: "Sets", value: formatNumber(step.plan.setCount, 0) },
+                { label: "Already in", value: formatNumber(step.plan.duplicates, 0) },
+              ]}
+            />
+          </View>
           {step.plan.skippedSets > 0 ? (
             <AppText color={Colors.muted}>
               {step.plan.skippedSets} {step.plan.skippedSets === 1 ? "set has" : "sets have"}{" "}
@@ -143,32 +145,37 @@ export default function ImportScreen() {
             </AppText>
           ) : null}
 
-          <SectionLabel>{`Exercises · ${step.plan.matches.length}`}</SectionLabel>
-          <Card style={styles.card}>
-            {step.plan.matches.map((match) => (
-              <View key={match.title} style={styles.match}>
-                <AppText style={styles.flex} numberOfLines={1}>
-                  {match.title}
-                </AppText>
-                <AppText variant="label" color={match.exerciseId ? Colors.success : Colors.accent}>
-                  {match.exerciseId ? "matched" : "new custom"}
-                </AppText>
-              </View>
-            ))}
-          </Card>
+          <View style={styles.message}>
+            <SectionLabel>{`Exercises · ${step.plan.matches.length}`}</SectionLabel>
+            <View>
+              {step.plan.matches.map((match, index) => (
+                <View key={match.title} style={[styles.match, index > 0 && styles.divider]}>
+                  <AppText style={styles.flex} numberOfLines={1}>
+                    {match.title}
+                  </AppText>
+                  {/* A new exercise is the one worth noticing, so it is the brighter of the two. */}
+                  <AppText variant="label" color={match.exerciseId ? Colors.muted : Colors.text}>
+                    {match.exerciseId ? "matched" : "new custom"}
+                  </AppText>
+                </View>
+              ))}
+            </View>
+          </View>
 
-          <Button
-            label={`Import ${formatNumber(step.plan.workouts.length, 0)} workouts`}
-            size="lg"
-            disabled={step.plan.workouts.length === 0}
-            onPress={() => run(step.plan)}
-            testID="run-import"
-          />
-          <Button
-            label="Pick another file"
-            variant="ghost"
-            onPress={() => setStep({ kind: "pick" })}
-          />
+          <View style={styles.actions}>
+            <Button
+              label={`Import ${formatNumber(step.plan.workouts.length, 0)} ${step.plan.workouts.length === 1 ? "workout" : "workouts"}`}
+              size="lg"
+              disabled={step.plan.workouts.length === 0}
+              onPress={() => run(step.plan)}
+              testID="run-import"
+            />
+            <Button
+              label="Pick another file"
+              variant="ghost"
+              onPress={() => setStep({ kind: "pick" })}
+            />
+          </View>
         </Animated.View>
       ) : null}
 
@@ -178,17 +185,17 @@ export default function ImportScreen() {
 
       {step.kind === "done" ? (
         <Animated.View entering={FadeIn} style={styles.stack}>
-          <Card tone="raised" style={[styles.card, styles.done]}>
-            <CheckCircle2 color={Colors.success} size={32} strokeWidth={2} />
+          <View style={styles.message} accessibilityRole="alert">
             <AppText variant="title">Imported</AppText>
-            <AppText>
-              {formatNumber(step.result.workouts, 0)} workouts and{" "}
-              {formatNumber(step.result.sets, 0)} sets
+            <AppText color={Colors.muted}>
+              {formatNumber(step.result.workouts, 0)}{" "}
+              {step.result.workouts === 1 ? "workout" : "workouts"} and{" "}
+              {formatNumber(step.result.sets, 0)} {step.result.sets === 1 ? "set" : "sets"}
               {step.result.createdExercises > 0
-                ? `, plus ${step.result.createdExercises} custom exercises for names the catalogue does not have.`
+                ? `, plus ${step.result.createdExercises} custom ${step.result.createdExercises === 1 ? "exercise" : "exercises"} for names the catalogue does not have.`
                 : "."}
             </AppText>
-          </Card>
+          </View>
           <Button label="See my workouts" size="lg" onPress={() => router.dismissTo("/")} />
         </Animated.View>
       ) : null}
@@ -197,30 +204,30 @@ export default function ImportScreen() {
 }
 
 const styles = StyleSheet.create({
+  content: {
+    gap: Spacing.xl,
+  },
   stack: {
-    gap: Spacing.lg,
+    gap: Spacing.xl,
   },
-  card: {
-    padding: Spacing.lg,
+  message: {
     gap: Spacing.sm,
-  },
-  error: {
-    borderColor: Colors.error,
-  },
-  stats: {
-    flexDirection: "row",
-    padding: Spacing.lg,
-    gap: Spacing.md,
   },
   match: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
+    minHeight: 40,
+    paddingVertical: Spacing.sm,
+  },
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
   },
   flex: {
     flex: 1,
   },
-  done: {
-    alignItems: "flex-start",
+  actions: {
+    gap: Spacing.sm,
   },
 });

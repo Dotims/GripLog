@@ -16,7 +16,7 @@ import {
   SectionLabel,
   SegmentedControl,
 } from "@/components/ui";
-import { Colors, Spacing, tabular } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
 import { useActiveWorkout } from "@/features/active-workout/use-active-workout";
 import { useStartWorkout } from "@/features/active-workout/use-start-workout";
 import { useWeeklyGoal } from "@/features/goals/hooks";
@@ -132,7 +132,7 @@ function MyFeed({ header }: { header: ReactElement }) {
                 </AppText>
                 <AppText color={Colors.muted}>{unit} this week</AppText>
               </View>
-              <AppText variant="label" color={Colors.muted} style={tabular}>
+              <AppText variant="label" color={Colors.muted}>
                 Weekly average {formatNumber(toDisplayWeight(average, unit), 0)} {unit}
               </AppText>
             </View>

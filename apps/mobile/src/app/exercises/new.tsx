@@ -40,7 +40,7 @@ export default function NewExerciseScreen() {
   };
 
   return (
-    <Screen scroll sheet>
+    <Screen scroll sheet contentContainerStyle={styles.content}>
       <ScreenHeader
         title="New exercise"
         right={<IconButton icon={X} label="Close" onPress={() => router.back()} />}
@@ -97,6 +97,7 @@ function ChipGroup({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.chipScroll}
         contentContainerStyle={styles.chips}
       >
         {options.map((option) => (
@@ -113,10 +114,18 @@ function ChipGroup({
 }
 
 const styles = StyleSheet.create({
+  content: {
+    gap: Spacing.xl,
+  },
   group: {
     gap: Spacing.sm,
   },
+  // The chips scroll off the right edge of the screen, not off the margin.
+  chipScroll: {
+    marginRight: -Spacing.gutter,
+  },
   chips: {
     gap: 6,
+    paddingRight: Spacing.gutter,
   },
 });

@@ -8,33 +8,16 @@ import { PressableScale } from "./PressableScale";
 type CardProps = {
   children: ReactNode;
   onPress?: () => void;
-  onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
-  tone?: "surface" | "raised" | "gold";
   accessibilityLabel?: string;
   testID?: string;
 };
 
-const TONES = {
-  surface: Colors.surface,
-  raised: Colors.surfaceRaised,
-  gold: Colors.goldSoft,
-} as const;
-
-export function Card({
-  children,
-  onPress,
-  onLongPress,
-  style,
-  tone = "surface",
-  accessibilityLabel,
-  testID,
-}: CardProps) {
-  const base = [styles.card, { backgroundColor: TONES[tone] }, style];
-
-  if (!onPress && !onLongPress) {
+/** The one filled surface: an item in a list that you can tap. */
+export function Card({ children, onPress, style, accessibilityLabel, testID }: CardProps) {
+  if (!onPress) {
     return (
-      <View style={base} testID={testID}>
+      <View style={[styles.card, style]} testID={testID}>
         {children}
       </View>
     );
@@ -43,12 +26,11 @@ export function Card({
   return (
     <PressableScale
       onPress={onPress}
-      onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
       scaleTo={0.98}
-      style={base}
+      style={[styles.card, style]}
     >
       {children}
     </PressableScale>
@@ -57,6 +39,7 @@ export function Card({
 
 const styles = StyleSheet.create({
   card: {
+    backgroundColor: Colors.surface,
     borderRadius: Radii.md,
     borderCurve: "continuous",
   },

@@ -21,7 +21,7 @@ type ButtonProps = {
 
 const VARIANTS = {
   primary: { background: Colors.accent, pressed: Colors.accentPressed, ink: Colors.accentInk },
-  secondary: { background: Colors.surfaceRaised, pressed: Colors.surfaceAlt, ink: Colors.text },
+  secondary: { background: Colors.surfaceAlt, pressed: Colors.surfacePressed, ink: Colors.text },
   ghost: { background: "transparent", pressed: Colors.surfaceRaised, ink: Colors.muted },
   danger: { background: "transparent", pressed: Colors.surfaceRaised, ink: Colors.error },
 } as const;
@@ -44,14 +44,16 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
-  const colors = VARIANTS[variant];
+  // Red is for an action you can take: a disabled primary button is grey.
+  const look = variant === "primary" && disabled && !loading ? "secondary" : variant;
+  const colors = VARIANTS[look];
   const metrics = SIZES[size];
   const inactive = disabled || loading;
 
   return (
     <PressableScale
-      // Remount on variant change, so the animated pressed colour starts fresh.
-      key={variant}
+      // Remount when the colours change, so the animated pressed colour starts fresh.
+      key={look}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}

@@ -1,7 +1,7 @@
 import { formatDuration, formatNumber, toDisplayWeight, weeklyBuckets } from "@griplog/core";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { Camera, ChevronRight, Settings, Upload } from "lucide-react-native";
+import { Camera, Settings, Upload } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,19 +10,18 @@ import { BarChart } from "@/components/charts/BarChart";
 import {
   AppText,
   Button,
-  Card,
   IconButton,
+  ListRow,
   Screen,
   SectionLabel,
   SegmentedControl,
-  Stat,
 } from "@/components/ui";
 import { Colors, Spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { workoutPhotos, workouts as workoutsTable } from "@/db/schema";
 import { useLiveQuery } from "@/db/use-live-query";
 import { useLiftGoal } from "@/features/goals/hooks";
-import { LiftGoalCard, NoLiftGoalCard } from "@/features/goals/LiftGoalCard";
+import { LiftGoal } from "@/features/goals/LiftGoal";
 import { musclesWorked } from "@/features/muscles/muscles";
 import { Avatar } from "@/features/profile/Avatar";
 import { initials, pickAvatar } from "@/features/profile/avatar";
@@ -32,9 +31,9 @@ import { usePreferences } from "@/features/profile/PreferencesProvider";
 import { updateProfile } from "@/features/profile/repository";
 import { useWorkouts } from "@/features/workouts/hooks";
 import { recentPhotosQuery } from "@/features/workouts/photos";
-import { summariseWorkout } from "@/features/workouts/summary";
+import { summariseWorkout, summaryLine } from "@/features/workouts/summary";
 import { WorkoutThumb } from "@/features/workouts/WorkoutThumb";
-import { formatRelativeDay, formatShortDate } from "@/lib/dates";
+import { formatAxisDates, formatRelativeDay } from "@/lib/dates";
 
 type Metric = "volume" | "workouts" | "duration";
 
@@ -86,9 +85,32 @@ export default function ProfileScreen() {
     if (uri) updateProfile(db, { avatarUri: uri });
   };
 
+  const chartTotal =
+    metric === "volume"
+      ? {
+          value: formatNumber(
+            toDisplayWeight(
+              weeks.reduce((sum, week) => sum + week.volumeKg, 0),
+              unit,
+            ),
+            0,
+          ),
+          unit,
+        }
+      : metric === "workouts"
+        ? { value: String(weeks.reduce((sum, week) => sum + week.workouts, 0)), unit: "workouts" }
+        : {
+            value: formatDuration(weeks.reduce((sum, week) => sum + week.durationSeconds, 0)),
+            unit: "",
+          };
+  const axis = formatAxisDates(
+    weeks.map((week) => week.weekStart),
+    true,
+  );
+
   return (
     <View style={styles.root}>
-      <Screen scroll edges={[]}>
+      <Screen scroll edges={[]} contentContainerStyle={styles.content}>
         <View style={styles.coverBleed}>
           <ProfileCover
             height={COVER_HEIGHT + top}
@@ -100,90 +122,85 @@ export default function ProfileScreen() {
               <IconButton
                 icon={Settings}
                 label="Settings"
+                tone="surface"
                 onPress={() => router.push("/settings")}
               />
             }
           />
         </View>
 
-        <View style={styles.identity}>
-          <Pressable
-            onPress={changeAvatar}
-            accessibilityRole="button"
-            accessibilityLabel="Change profile photo"
-            style={styles.avatarRing}
-          >
-            <Avatar
-              uri={profile?.avatarUri ?? null}
-              initials={initials(firstName, lastName)}
-              size={AVATAR}
-            />
-            <View style={styles.camera}>
-              <Camera color={Colors.text} size={13} strokeWidth={2} />
-            </View>
-          </Pressable>
-          <Button
-            label="Edit profile"
-            size="sm"
-            variant="secondary"
-            onPress={() => router.push("/settings")}
-          />
-        </View>
-
-        <View style={styles.bio}>
-          <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit>
-            {name}
-          </AppText>
-          <AppText color={profile?.bio ? Colors.text : Colors.muted} numberOfLines={3}>
-            {profile?.bio || "Add a short bio and your name in settings."}
-          </AppText>
-        </View>
-
-        <Card style={styles.totals}>
-          <Stat label="Workouts" value={String(workouts.length)} />
-          <Stat label="Hours" value={formatNumber(totals.seconds / 3600, 0)} />
-          <Stat label="Records" value={String(totals.records)} />
-        </Card>
-
-        <SectionLabel
-          right={
-            <Pressable onPress={() => router.push("/goals")} hitSlop={8} accessibilityRole="link">
-              <AppText variant="label" color={Colors.accent}>
-                Goals
-              </AppText>
+        <View style={styles.intro}>
+          <View style={styles.identity}>
+            <Pressable
+              onPress={changeAvatar}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile photo"
+              style={styles.avatarRing}
+            >
+              <Avatar
+                uri={profile?.avatarUri ?? null}
+                initials={initials(firstName, lastName)}
+                size={AVATAR}
+              />
+              <View style={styles.camera}>
+                <Camera color={Colors.text} size={13} strokeWidth={2} />
+              </View>
             </Pressable>
-          }
-        >
-          Chasing
-        </SectionLabel>
-        {goal ? (
-          <LiftGoalCard goal={goal} unit={unit} onPress={() => router.push("/goals")} />
-        ) : (
-          <NoLiftGoalCard onPress={() => router.push("/goals")} />
-        )}
+            <Button
+              label="Edit profile"
+              size="sm"
+              variant="secondary"
+              onPress={() => router.push("/settings")}
+            />
+          </View>
 
-        <SectionLabel>Last 12 weeks</SectionLabel>
-        <Card style={styles.chartCard}>
+          <View style={styles.bio}>
+            <AppText
+              variant="display"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              accessibilityRole="header"
+            >
+              {name}
+            </AppText>
+            <AppText color={profile?.bio ? Colors.text : Colors.muted} numberOfLines={3}>
+              {profile?.bio || "Add a short bio and your name in settings."}
+            </AppText>
+            <AppText variant="label" color={Colors.muted}>
+              {workouts.length} {workouts.length === 1 ? "workout" : "workouts"} ·{" "}
+              {formatNumber(totals.seconds / 3600, 0)} hours · {totals.records}{" "}
+              {totals.records === 1 ? "record" : "records"}
+            </AppText>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <SectionLabel>Chasing</SectionLabel>
+          {goal ? (
+            <LiftGoal goal={goal} unit={unit} onPress={() => router.push("/goals")} />
+          ) : (
+            <ListRow
+              title="Set a lift goal"
+              detail="Pick a lift and a weight; see how far you are and when you will get there."
+              divider={false}
+              onPress={() => router.push("/goals")}
+            />
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <SectionLabel>Last 12 weeks</SectionLabel>
           <SegmentedControl options={METRICS} value={metric} onChange={setMetric} />
-          <AppText variant="number">
-            {metric === "volume"
-              ? `${formatNumber(
-                  toDisplayWeight(
-                    weeks.reduce((s, w) => s + w.volumeKg, 0),
-                    unit,
-                  ),
-                  0,
-                )} ${unit}`
-              : metric === "workouts"
-                ? `${weeks.reduce((s, w) => s + w.workouts, 0)} workouts`
-                : formatDuration(weeks.reduce((s, w) => s + w.durationSeconds, 0))}
-          </AppText>
+          <View style={styles.total}>
+            <AppText variant="number">{chartTotal.value}</AppText>
+            {chartTotal.unit ? <AppText color={Colors.muted}>{chartTotal.unit}</AppText> : null}
+          </View>
           <BarChart
-            height={130}
+            height={110}
             highlightKey={weeks.at(-1)?.weekStart.toISOString()}
-            data={weeks.map((week) => ({
+            data={weeks.map((week, index) => ({
               key: week.weekStart.toISOString(),
-              label: formatShortDate(week.weekStart).split(" ")[0] ?? "",
+              label: axis[index] ?? "",
               value:
                 metric === "volume"
                   ? week.volumeKg
@@ -192,57 +209,59 @@ export default function ProfileScreen() {
                     : week.durationSeconds,
             }))}
           />
-        </Card>
+        </View>
 
-        <SectionLabel>Recent workouts</SectionLabel>
-        {summaries.length === 0 ? (
-          <Button
-            label="Import from Hevy"
-            icon={Upload}
-            variant="secondary"
-            onPress={() => router.push("/import")}
-          />
-        ) : (
-          <Card style={styles.list}>
-            {summaries.slice(0, RECENT).map(({ workout, summary }, index) => (
-              <Pressable
-                key={workout.id}
-                onPress={() => router.push(`/workouts/${workout.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`${workout.title}, ${formatRelativeDay(workout.startedAt)}`}
-                style={({ pressed }) => [
-                  styles.row,
-                  index > 0 && styles.divider,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <WorkoutThumb
-                  photoUri={workout.photos[0]?.uri}
-                  muscles={musclesWorked(
-                    workout.exercises.map((e) => ({
-                      primaryMuscles: e.exercise.primaryMuscles,
-                      secondaryMuscles: e.exercise.secondaryMuscles,
-                      sets: e.sets.length,
-                    })),
-                  )}
-                />
-                <View style={styles.flex}>
-                  <AppText variant="bold" numberOfLines={1}>
-                    {workout.title}
-                  </AppText>
-                  <AppText variant="label" color={Colors.muted}>
-                    {formatRelativeDay(workout.startedAt)} ·{" "}
-                    {formatDuration(summary.durationSeconds)}
-                  </AppText>
-                  <AppText variant="mono" color={Colors.muted}>
-                    {formatNumber(toDisplayWeight(summary.volumeKg, unit), 0)} {unit}
-                  </AppText>
-                </View>
-                <ChevronRight color={Colors.faint} size={18} strokeWidth={2} />
-              </Pressable>
-            ))}
-          </Card>
-        )}
+        <View style={styles.section}>
+          <SectionLabel>Recent workouts</SectionLabel>
+          {summaries.length === 0 ? (
+            <Button
+              label="Import from Hevy"
+              icon={Upload}
+              variant="secondary"
+              onPress={() => router.push("/import")}
+            />
+          ) : (
+            <View>
+              {summaries.slice(0, RECENT).map(({ workout, summary }, index) => (
+                <Pressable
+                  key={workout.id}
+                  onPress={() => router.push(`/workouts/${workout.id}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${workout.title}, ${formatRelativeDay(workout.startedAt)}, ${summaryLine(summary, unit)}`}
+                  style={({ pressed }) => [
+                    styles.row,
+                    index > 0 && styles.divider,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <WorkoutThumb
+                    photoUri={workout.photos[0]?.uri}
+                    muscles={musclesWorked(
+                      workout.exercises.map((e) => ({
+                        primaryMuscles: e.exercise.primaryMuscles,
+                        secondaryMuscles: e.exercise.secondaryMuscles,
+                        sets: e.sets.length,
+                      })),
+                    )}
+                  />
+                  <View style={styles.flex}>
+                    <View style={styles.rowTitle}>
+                      <AppText variant="bold" numberOfLines={1} style={styles.flex}>
+                        {workout.title}
+                      </AppText>
+                      <AppText variant="label" color={Colors.muted}>
+                        {formatRelativeDay(workout.startedAt)}
+                      </AppText>
+                    </View>
+                    <AppText variant="label" color={Colors.muted}>
+                      {summaryLine(summary, unit)}
+                    </AppText>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
       </Screen>
       {/* Content scrolls under the status bar; a fade keeps the clock readable. */}
       <LinearGradient
@@ -258,6 +277,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  content: {
+    gap: Spacing.xxl,
+  },
   statusScrim: {
     position: "absolute",
     top: 0,
@@ -266,16 +288,20 @@ const styles = StyleSheet.create({
   },
   coverBleed: {
     marginTop: -Spacing.lg,
-    marginHorizontal: -Spacing.lg,
+    marginHorizontal: -Spacing.gutter,
+  },
+  intro: {
+    gap: Spacing.md,
+    marginTop: -AVATAR / 2 - Spacing.xxl,
   },
   identity: {
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    marginTop: -AVATAR / 2 - Spacing.xl,
   },
   avatarRing: {
     padding: 4,
+    marginLeft: -4,
     borderRadius: 999,
     backgroundColor: Colors.background,
   },
@@ -291,33 +317,32 @@ const styles = StyleSheet.create({
   },
   bio: {
     gap: 4,
-    marginTop: -Spacing.sm,
   },
-  totals: {
+  section: {
+    gap: Spacing.md,
+  },
+  total: {
     flexDirection: "row",
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  chartCard: {
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  list: {
-    overflow: "hidden",
+    alignItems: "baseline",
+    gap: 6,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
+  },
+  rowTitle: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: Spacing.sm,
   },
   divider: {
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
   },
   pressed: {
-    backgroundColor: Colors.surfaceRaised,
+    opacity: 0.6,
   },
   flex: {
     flex: 1,

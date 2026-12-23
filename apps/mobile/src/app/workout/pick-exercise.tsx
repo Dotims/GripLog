@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.gutter,
     paddingTop: Spacing.md,
     backgroundColor: Colors.background,
     borderTopWidth: 1,

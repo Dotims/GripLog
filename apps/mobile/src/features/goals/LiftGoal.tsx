@@ -1,104 +1,92 @@
 import { formatNumber, toDisplayWeight, type WeightUnit } from "@griplog/core";
-import { Target, Trophy } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
+import { ChevronRight } from "lucide-react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { AppText, Card } from "@/components/ui";
+import { AppText } from "@/components/ui";
 import { Colors, Spacing } from "@/constants/theme";
 import { formatForecast } from "@/lib/dates";
 
 import { GoalRing } from "./GoalRing";
 import type { useLiftGoal } from "./hooks";
 
-type LiftGoal = NonNullable<ReturnType<typeof useLiftGoal>>;
+type Goal = NonNullable<ReturnType<typeof useLiftGoal>>;
 
-function forecastLine(goal: LiftGoal): string {
+function forecastLine(goal: Goal): string {
   if (goal.reached) return "Goal reached.";
   if (goal.expectedAt) return `On track ${formatForecast(goal.expectedAt)}`;
   if (goal.currentKg === 0) return "Log this lift to start tracking it.";
   return "No upward trend in the last 12 weeks.";
 }
 
-export function LiftGoalCard({
+/** The lift being chased: the ring is one of the few places the accent shows progress. */
+export function LiftGoal({
   goal,
   unit,
   onPress,
 }: {
-  goal: LiftGoal;
+  goal: Goal;
   unit: WeightUnit;
   onPress?: () => void;
 }) {
   const current = formatNumber(toDisplayWeight(goal.currentKg, unit), 1);
   const target = formatNumber(toDisplayWeight(goal.targetKg, unit), 1);
-  const color = goal.reached ? Colors.gold : Colors.accent;
+  const percent = Math.round(goal.progress * 100);
 
-  return (
-    <Card style={styles.card} onPress={onPress} accessibilityLabel={`Goal: ${goal.name}`}>
-      <GoalRing progress={goal.progress} size={104} stroke={10} color={color}>
+  const body = (
+    <>
+      <GoalRing progress={goal.progress} size={96} stroke={8}>
         <AppText variant="number">{current}</AppText>
-        <AppText variant="label" color={Colors.muted}>
+        <AppText variant="caption" color={Colors.muted}>
           of {target}
         </AppText>
       </GoalRing>
       <View style={styles.text}>
-        <View style={styles.title}>
-          {goal.reached ? (
-            <Trophy color={Colors.gold} size={16} strokeWidth={2.2} />
-          ) : (
-            <Target color={Colors.accent} size={16} strokeWidth={2.2} />
-          )}
-          <AppText variant="caption" color={color}>
-            {goal.reached ? "Reached" : `${Math.round(goal.progress * 100)}% there`}
-          </AppText>
-        </View>
         <AppText variant="heading" numberOfLines={2}>
           {target} {unit} {goal.name}
         </AppText>
         <AppText variant="label" color={Colors.muted}>
-          {forecastLine(goal)}
+          {goal.reached ? forecastLine(goal) : `${percent}% there. ${forecastLine(goal)}`}
         </AppText>
       </View>
-    </Card>
+      {onPress ? <ChevronRight color={Colors.muted} size={18} strokeWidth={2} /> : null}
+    </>
   );
-}
 
-export function NoLiftGoalCard({ onPress }: { onPress: () => void }) {
+  if (!onPress) {
+    return (
+      <View
+        style={styles.row}
+        accessible
+        accessibilityLabel={`Goal: ${target} ${unit} ${goal.name}. Now ${current}, ${percent} percent. ${forecastLine(goal)}`}
+      >
+        {body}
+      </View>
+    );
+  }
+
   return (
-    <Card style={styles.card} onPress={onPress} accessibilityLabel="Set a lift goal">
-      <View style={styles.emptyIcon}>
-        <Target color={Colors.accent} size={26} strokeWidth={2} />
-      </View>
-      <View style={styles.text}>
-        <AppText variant="heading">Set a lift goal</AppText>
-        <AppText variant="label" color={Colors.muted}>
-          Pick a lift and a target, like a 100 kg bench, to see your progress and a forecast date.
-        </AppText>
-      </View>
-    </Card>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Goal: ${target} ${unit} ${goal.name}. Now ${current}, ${percent} percent. ${forecastLine(goal)}`}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      {body}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.lg,
-    padding: Spacing.lg,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   text: {
     flex: 1,
-    gap: 4,
-  },
-  title: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  emptyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.accentSoft,
+    gap: Spacing.xs,
   },
 });
