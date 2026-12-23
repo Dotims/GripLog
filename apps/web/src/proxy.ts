@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { loginPath } from "@/lib/redirect";
 
-const PROTECTED = /^\/(?:$|progress(?:\/|$)|workouts(?:\/|$))/;
+const PROTECTED = /^\/(?:$|progress(?:\/|$)|workouts(?:\/|$)|settings(?:\/|$))/;
 
 /** Optimistic gate: no session cookie, no dashboard. The API still checks every request for real. */
 export function proxy(request: NextRequest) {
@@ -13,5 +13,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/progress/:path*", "/workouts/:path*"],
+  matcher: ["/", "/progress/:path*", "/workouts/:path*", "/settings/:path*"],
 };

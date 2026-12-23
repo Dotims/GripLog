@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/", label: "Feed" },
   { href: "/progress", label: "Progress" },
+  { href: "/settings", label: "Settings" },
 ] as const;
 
 function isCurrent(pathname: string | null, href: string): boolean {
