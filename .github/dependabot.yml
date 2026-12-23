@@ -11,6 +11,28 @@ updates:
         patterns: ["expo", "expo-*", "@expo/*", "react-native", "react-native-*", "jest-expo"]
       minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # A new major of these is the next Expo SDK. That upgrade is done by hand, all of it at once.
+      - dependency-name: "expo"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "expo-*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@expo/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "jest-expo"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint-config-expo"
+        update-types: ["version-update:semver-major"]
+      # The SDK names one React Native and one React; anything but a patch is the SDK's call.
+      - dependency-name: "react-native"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The types follow the Node the code runs on, which .nvmrc names.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   # The infrastructure code installs on its own, outside the workspaces.
   - package-ecosystem: npm
     directory: /infra
@@ -19,10 +41,17 @@ updates:
     groups:
       cdk:
         patterns: ["aws-cdk", "aws-cdk-lib", "constructs"]
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /apps/api
     schedule:
       interval: weekly
+    ignore:
+      # The Node major is chosen in .nvmrc and moves everywhere at once: image, Lambda, CI.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
   # Actions are pinned to a commit; this moves the pin and the version comment next to it.
   - package-ecosystem: github-actions
     directory: /
