@@ -1,11 +1,11 @@
-// Bundles the server and its one-off commands into single files, so the image needs no node_modules.
+// Bundles the server and the migration runner into single files, so the image needs no node_modules.
+// The demo seed stays out: it is a development tool and has no place in a production image.
 import { build } from "esbuild";
 
 await build({
   entryPoints: {
     index: "src/index.ts",
     migrate: "src/db/migrate.ts",
-    "seed-demo": "src/db/seed-demo.ts",
   },
   outdir: "dist",
   outExtension: { ".js": ".mjs" },
