@@ -74,6 +74,27 @@ test("the demo action opens the dashboard with the demo account's data", async (
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 
+test("a long history draws a chart that stays inside a 360 px screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  // The demo account has about two hundred workouts, far more than a test account logs.
+  const signIn = await page.request.post("/api/auth/sign-in/demo", { data: {} });
+  expect(signIn.ok()).toBe(true);
+  await page.goto("/progress");
+  await expect(page.getByRole("img", { name: /^Estimated 1RM over \d+ sessions/ })).toBeVisible();
+  await expect(page.getByTestId("chart-record").first()).toBeVisible();
+
+  const size = await page.evaluate(() => ({
+    fitsWidth: document.documentElement.scrollWidth <= window.innerWidth,
+    // The table behind the chart is for screen readers and must not add to the page.
+    emptyBelowMain:
+      document.documentElement.scrollHeight -
+      (document.querySelector("main")!.getBoundingClientRect().bottom + window.scrollY),
+  }));
+  expect(size.fitsWidth).toBe(true);
+  expect(size.emptyBelowMain).toBeLessThan(1);
+  await expectNoA11yViolations(page);
+});
+
 test("the landing has one address and redirects never leave the site", async ({ baseURL }) => {
   if (!baseURL) throw new Error("baseURL is not configured");
   // Behind a gateway the Host header is the gateway's own, so a Location must not repeat it.

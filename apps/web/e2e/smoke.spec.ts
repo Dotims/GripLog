@@ -110,6 +110,15 @@ test("feed, like, workout detail and progress chart", async ({ member }) => {
   ).toBeVisible();
   await expect(member.getByRole("heading", { level: 2, name: "Next session" })).toBeVisible();
 
+  // Arrow keys walk the chart, and the slider says which session is picked out.
+  const sessions = member.getByRole("slider", { name: "Estimated 1RM, session by session" });
+  await sessions.focus();
+  const newest = await sessions.getAttribute("aria-valuetext");
+  expect(newest).toMatch(/^\d+ \w+ \d{4}: [\d. ]+ kg/);
+  await member.keyboard.press("ArrowLeft");
+  await expect(sessions).not.toHaveAttribute("aria-valuetext", newest!);
+  await expect(member.getByTestId("chart-crosshair")).toBeVisible();
+
   // The radio itself is visually hidden, so the click goes where a pointer would: its label.
   await member.getByRole("group", { name: "Metric" }).getByText("Volume", { exact: true }).click();
   await expect(member.getByRole("radio", { name: "Volume" })).toBeChecked();

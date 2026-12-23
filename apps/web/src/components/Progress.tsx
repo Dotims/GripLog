@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
-import { formatShortDate, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { myExercisesQuery, progressQuery, type ExerciseSummary } from "@/lib/queries";
 
 import { LineChart } from "./LineChart";
@@ -217,9 +217,13 @@ function ExerciseProgressPanel({
           </div>
         </fieldset>
         <LineChart
+          // A new series starts with nothing picked.
+          key={`${exerciseId}:${metric}`}
           title={metricTitle}
-          values={visible.map((point) => point[metric] ?? 0)}
-          labels={visible.map((point) => formatShortDate(point.performedAt))}
+          sessions={visible.map((point) => ({
+            date: point.performedAt,
+            value: point[metric] ?? 0,
+          }))}
           format={(value) => `${formatNumber(value)} kg`}
         />
       </section>

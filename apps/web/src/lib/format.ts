@@ -30,10 +30,6 @@ export function formatDay(iso: string): string {
   return dayAndTime.format(new Date(iso));
 }
 
-export function formatShortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
-
 export function formatUtcDate(iso: string): string {
   return utcDate.format(new Date(iso));
 }
