@@ -57,6 +57,13 @@ npm run deploy:all -- -c alertEmail=you@example.com
 
 It prints the address of the deployment and two role ARNs. The first run takes about 15 minutes, most of it the database.
 
+With `alertEmail`, SNS sends that address a confirmation link, and the fault alarms reach it only after the link is followed. To see an alarm arrive without breaking anything:
+
+```bash
+aws cloudwatch set-alarm-state --state-value ALARM --state-reason "delivery test" \
+  --alarm-name "$(aws cloudwatch describe-alarms --alarm-name-prefix GripLog-Alarms --query 'MetricAlarms[0].AlarmName' --output text)"
+```
+
 Then let GitHub Actions take over. In the repository:
 
 ```bash

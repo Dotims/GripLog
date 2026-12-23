@@ -263,6 +263,23 @@ describe("the fault alarms", () => {
     for (const alarm of alarms(main)) expect(alarm.AlarmActions).toHaveLength(1);
   });
 
+  it("may publish to their topic, and nothing else may", () => {
+    const [policy] = Object.values(main.findResources("AWS::SNS::TopicPolicy"));
+    const allowed = (
+      policy!.Properties.PolicyDocument.Statement as Record<string, unknown>[]
+    ).filter((statement) => statement.Effect === "Allow");
+
+    // A topic that requires TLS has its own policy, and that one starts without any permission.
+    expect(allowed).toHaveLength(1);
+    expect(allowed[0]).toMatchObject({
+      Action: "sns:Publish",
+      Principal: { Service: "cloudwatch.amazonaws.com" },
+    });
+    expect(JSON.stringify(allowed[0]!.Condition)).toContain(
+      ":cloudwatch:eu-central-1:111111111111:alarm:*",
+    );
+  });
+
   it("are left out, with their topic, when there is nobody to write to", () => {
     const silent = synth().main;
 
