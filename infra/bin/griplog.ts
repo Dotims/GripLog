@@ -1,5 +1,6 @@
 // Entry point of the CDK app. Run through the scripts in package.json, e.g. `npm run synth`.
-// Options go in as context: -c alertEmail=you@example.com -c monthlyBudgetUsd=25 -c web=false
+// Options go in as context, e.g. -c alertEmail=you@example.com -c monthlyBudgetUsd=25
+// Others: web=false, databaseUrlSecret=<secret name>, maxApiInstances=5, repository=owner/name
 import { App, Tags } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -27,6 +28,7 @@ const main = new GripLogStack(app, "GripLog", {
   alertEmail: context("alertEmail"),
   monthlyBudgetUsd: Number(context("monthlyBudgetUsd") ?? 25),
   externalDatabaseSecret: context("databaseUrlSecret"),
+  maxApiInstances: context("maxApiInstances") ? Number(context("maxApiInstances")) : undefined,
 });
 
 new CiStack(app, "GripLogCi", {

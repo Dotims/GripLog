@@ -131,6 +131,19 @@ describe("the API", () => {
     expect(JSON.stringify(variables.DATABASE_URL)).toContain("sslmode=require");
   });
 
+  it("can be capped to a number of running copies where the account allows it", () => {
+    const image = { PackageType: "Image" };
+
+    main.hasResourceProperties("AWS::Lambda::Function", {
+      ...image,
+      ReservedConcurrentExecutions: Match.absent(),
+    });
+    synth({ maxApiInstances: 5 }).main.hasResourceProperties("AWS::Lambda::Function", {
+      ...image,
+      ReservedConcurrentExecutions: 5,
+    });
+  });
+
   it("is throttled at the gateway, sign-in and sign-up harder than the rest", () => {
     main.hasResourceProperties("AWS::ApiGatewayV2::Stage", {
       StageName: "$default",

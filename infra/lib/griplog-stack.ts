@@ -32,6 +32,11 @@ export interface GripLogStackProps extends StackProps {
   monthlyBudgetUsd?: number;
   /** Name of a secret holding a Postgres URL. With it no network and no RDS instance are created. */
   externalDatabaseSecret?: string;
+  /**
+   * Most copies of the API that may run at once. Left out by default: a new AWS account allows
+   * ten concurrent Lambda executions in total and refuses to reserve any of them.
+   */
+  maxApiInstances?: number;
 }
 
 export class GripLogStack extends Stack {
@@ -100,6 +105,7 @@ export class GripLogStack extends Stack {
       memorySize: 512,
       // The gateway gives up after 30 seconds.
       timeout: Duration.seconds(29),
+      reservedConcurrentExecutions: props.maxApiInstances,
       logGroup: logGroup("ApiLogs"),
       ...(database && {
         vpc: database.vpc,
