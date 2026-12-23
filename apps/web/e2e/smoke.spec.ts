@@ -1,9 +1,6 @@
 import { expect, newIdentity, PASSWORD, test } from "./fixtures";
 
 test("a visitor without a session is sent to the login page", async ({ page }) => {
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/login$/);
-
   await page.goto("/progress?exercise=Barbell_Squat");
   await expect(page).toHaveURL(/\/login\?next=%2Fprogress%3Fexercise%3DBarbell_Squat$/);
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
@@ -30,7 +27,11 @@ test("signing up, signing out and signing back in", async ({ page }) => {
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
+  // Signed out again, the root is the landing page and no longer the dashboard.
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "Open the dashboard demo" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByRole("textbox", { name: "Email" }).fill(person.email);

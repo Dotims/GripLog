@@ -8,7 +8,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-5">
       <header className="flex items-center justify-between gap-4 py-5">
-        <Brand href="/" prefetch={false} />
+        <Brand href="/" reload />
         <Link href="/login" prefetch={false} className={buttonSecondary}>
           Sign in
         </Link>

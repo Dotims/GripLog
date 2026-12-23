@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { Brand } from "@/components/Brand";
 import { pageTitle, textLink } from "@/components/ui";
@@ -15,9 +14,10 @@ export default function NotFound() {
         The address may be wrong, or the profile behind it is private.
       </p>
       <p className="mt-6">
-        <Link href="/" prefetch={false} className={textLink}>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the landing needs a full load */}
+        <a href="/" className={textLink}>
           Go to GripLog
-        </Link>
+        </a>
       </p>
     </main>
   );

@@ -3,27 +3,18 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth";
+import { DEMO_FAILED, DEMO_MISSING, NO_ANSWER, startDemo } from "@/lib/demo";
 import { safeRedirectPath } from "@/lib/redirect";
 
 import { buttonGhost, buttonPrimary, buttonSecondary, input, pageTitle } from "./ui";
 
 type Outcome = { error: { message?: string } | null; demoMissing?: boolean };
 
-/** No credentials: the API starts a one-day session on its shared read-only account, if it has one. */
-async function startDemo(): Promise<Outcome> {
-  // An empty JSON object on purpose: the API refuses any other body as a login-CSRF guard.
-  const response = await fetch("/api/auth/sign-in/demo", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: "{}",
-  });
-  if (response.ok) return { error: null };
-  if (response.status !== 404) return { error: { message: "The demo did not start. Try again." } };
-  return {
-    error: { message: "This server has no demo account. Create an account instead." },
-    demoMissing: true,
-  };
+async function demo(): Promise<Outcome> {
+  const outcome = await startDemo();
+  if (outcome === "started") return { error: null };
+  if (outcome === "failed") return { error: { message: DEMO_FAILED } };
+  return { error: { message: DEMO_MISSING }, demoMissing: true };
 }
 
 const field = "mb-4 grid grid-cols-1 gap-2";
@@ -63,7 +54,7 @@ export function LoginForm() {
       const next = new URLSearchParams(window.location.search).get("next");
       window.location.assign(safeRedirectPath(next));
     } catch {
-      setError("The server did not answer. Check your connection and try again.");
+      setError(NO_ANSWER);
       setPending(false);
     }
   };
@@ -138,7 +129,7 @@ export function LoginForm() {
             type="button"
             className={buttonSecondary}
             disabled={pending}
-            onClick={() => void run(startDemo)}
+            onClick={() => void run(demo)}
           >
             Try the demo
           </button>
