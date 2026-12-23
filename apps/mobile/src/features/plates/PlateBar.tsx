@@ -1,8 +1,9 @@
 import type { WeightUnit } from "@griplog/core";
+import { View } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 
 import { barDrawing, STEEL } from "./plate-drawing";
-import { describeLoad, type PlateLoad } from "./plates";
+import type { PlateLoad } from "./plates";
 
 type PlateBarProps = {
   load: PlateLoad;
@@ -44,19 +45,16 @@ export function PlateBar({ load, unit, height = 26, width }: PlateBarProps) {
     ));
 
   return (
-    <Svg
-      width={drawn * shrink}
-      height={height * shrink}
-      viewBox={`0 0 ${drawn} ${height}`}
-      accessibilityRole="image"
-      accessibilityLabel={`${load.bar} ${unit} bar. ${describeLoad(load, unit)}.`}
-    >
-      {/* The shaft, then the thicker sleeves the plates slide onto. */}
-      <Rect x={length} y={middle - 1.5 * scale} width={shaft} height={3 * scale} fill={STEEL} />
-      {sleeve(0)}
-      {sleeve(rightStart)}
-      {end("left")}
-      {end("right")}
-    </Svg>
+    // The plates are always written out beside the drawing, so a screen reader skips it.
+    <View aria-hidden>
+      <Svg width={drawn * shrink} height={height * shrink} viewBox={`0 0 ${drawn} ${height}`}>
+        {/* The shaft, then the thicker sleeves the plates slide onto. */}
+        <Rect x={length} y={middle - 1.5 * scale} width={shaft} height={3 * scale} fill={STEEL} />
+        {sleeve(0)}
+        {sleeve(rightStart)}
+        {end("left")}
+        {end("right")}
+      </Svg>
+    </View>
   );
 }
