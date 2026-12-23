@@ -337,7 +337,13 @@ describe("demo sign-in", () => {
     env: { DEMO_EMAIL: DEMO },
   });
   const { app: withoutDemo } = setupTestApp();
-  const enter = (target = app) => target.request("/api/auth/sign-in/demo", { method: "POST" });
+  // An empty JSON object, as the clients send it: over a socket even an empty POST has a body.
+  const enter = (target = app, headers: Record<string, string> = {}) =>
+    target.request("/api/auth/sign-in/demo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: "{}",
+    });
 
   it("lets any visitor in with one request and no password", async () => {
     const demo = await signUp(DEMO, "Alex Demo");
@@ -362,12 +368,23 @@ describe("demo sign-in", () => {
     await signUp(DEMO);
     const cookie = (await enter()).headers.get("set-cookie")!.split(";")[0]!;
 
-    const again = await app.request("/api/auth/sign-in/demo", {
-      method: "POST",
-      headers: { Cookie: cookie },
-    });
+    const again = await enter(app, { Cookie: cookie });
 
     expect(again.status).toBe(200);
+  });
+
+  it("takes JSON only, so a form on another site cannot sign a browser in", async () => {
+    await signUp(DEMO);
+
+    const form = await app.request("/api/auth/sign-in/demo", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "a=1",
+    });
+    const bare = await app.request("/api/auth/sign-in/demo", { method: "POST", body: "" });
+
+    expect(form.status).toBe(415);
+    expect(bare.status).toBe(415);
   });
 
   it("starts sessions that end within a day and clears the expired ones", async () => {

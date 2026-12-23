@@ -7,6 +7,7 @@ export const DEMO_SIGN_IN_PATH = "/sign-in/demo";
 /**
  * POST /sign-in/demo starts a one-day session for the shared demo account.
  * Visitors get in with one click, and there is no password to publish or to guess.
+ * Like every POST of the auth routes it takes JSON, here an empty object.
  */
 export const demoSignIn = (email: string) =>
   ({
