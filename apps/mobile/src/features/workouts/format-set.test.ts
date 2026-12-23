@@ -6,8 +6,13 @@ describe("formatSetValue", () => {
   it("formats each way of measuring", () => {
     expect(formatSetValue(set, "weight_reps", "kg")).toBe("80 kg × 8");
     expect(formatSetValue({ ...set, weightKg: null }, "reps", "kg")).toBe("8 reps");
-    expect(formatSetValue(set, "duration", "kg")).toBe("15m");
-    expect(formatSetValue(set, "distance_duration", "kg")).toBe("2.5 km · 15m");
+    expect(formatSetValue(set, "duration", "kg")).toBe("15:00");
+    expect(formatSetValue(set, "distance_duration", "kg")).toBe("2.5 km · 15:00");
+  });
+
+  it("tells timed sets of the same minute apart", () => {
+    expect(formatSetValue({ ...set, durationSeconds: 90 }, "duration", "kg")).toBe("1:30");
+    expect(formatSetValue({ ...set, durationSeconds: 70 }, "duration", "kg")).toBe("1:10");
   });
 
   it("shows added weight on bodyweight exercises", () => {
