@@ -34,10 +34,14 @@ appId: com.dotims.griplog
 - assertVisible:
     id: "rest-timer"
 - tapOn: "Skip rest"
+# Every set is ticked, so the app saves without asking.
 - tapOn:
     id: "finish-workout"
-- tapOn: "Finish"
-- assertVisible: "Done."
+# The summary is longer than the screen and its Done button is at the end.
+- scrollUntilVisible:
+    element:
+      id: "summary-done"
+    direction: DOWN
 - tapOn:
     id: "summary-done"
 - assertVisible: "1 total"
