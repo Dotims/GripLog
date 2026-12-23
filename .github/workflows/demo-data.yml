@@ -18,7 +18,7 @@ concurrency:
 jobs:
   refresh:
     name: Refresh the demo data
-    if: vars.AWS_SEED_ROLE_ARN != ''
+    if: github.ref == 'refs/heads/main' && vars.AWS_SEED_ROLE_ARN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,7 +29,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      # When AWS refuses the role, this line is what to compare with its trust policy.
+      - name: Show who this job is to AWS
+        run: node infra/scripts/oidc-subject.mjs
+
       # A smaller role than the deploy one: it can read the stack's outputs and the seed token.
+      # AWS gives it only to this file as it is on main.
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_SEED_ROLE_ARN }}

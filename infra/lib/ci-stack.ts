@@ -19,7 +19,7 @@ export interface CiStackProps extends StackProps {
   seedToken: secretsmanager.ISecret;
   /** Name of the stack whose outputs say where the deployment lives. */
   mainStackName: string;
-  /** Branch whose scheduled jobs may refresh the demo data. */
+  /** The only branch whose copy of the workflows is trusted. */
   branch?: string;
 }
 
@@ -37,19 +37,25 @@ export class CiStack extends Stack {
       clientIds: ["sts.amazonaws.com"],
     });
 
-    // The subject names the repository and where the job runs; forks and pull requests differ.
-    const jobsOf = (subject: string) =>
+    // Who a job is to AWS: the repository, where it runs, and the workflow file with the branch
+    // that file was read from. The last part is not in GitHub's default subject; the repository
+    // is set up to add it (see README.md). A copy of the workflow edited on another branch, or
+    // started by hand from one, is a different subject and gets nothing.
+    const branch = `refs/heads/${props.branch ?? "main"}`;
+    const jobOf = (workflow: string, runsIn: string) =>
       new iam.WebIdentityPrincipal(github.oidcProviderArn, {
         StringEquals: {
           [`${GITHUB}:aud`]: "sts.amazonaws.com",
-          [`${GITHUB}:sub`]: `repo:${props.repository}:${subject}`,
+          [`${GITHUB}:sub`]:
+            `repo:${props.repository}:${runsIn}:job_workflow_ref:` +
+            `${props.repository}/.github/workflows/${workflow}@${branch}`,
         },
       });
 
     const deploy = new iam.Role(this, "Deploy", {
       description: "Taken by the deploy job of the GripLog repository on GitHub",
       maxSessionDuration: Duration.hours(1),
-      assumedBy: jobsOf(`environment:${props.environment}`),
+      assumedBy: jobOf("deploy.yml", `environment:${props.environment}`),
     });
 
     // `cdk deploy` works through the roles `cdk bootstrap` made; this role may only step into them.
@@ -88,7 +94,7 @@ export class CiStack extends Stack {
     const seed = new iam.Role(this, "Seed", {
       description: "Taken by the scheduled job that refreshes GripLog's demo data",
       maxSessionDuration: Duration.hours(1),
-      assumedBy: jobsOf(`ref:refs/heads/${props.branch ?? "main"}`),
+      assumedBy: jobOf("demo-data.yml", `ref:${branch}`),
     });
     seed.addToPolicy(
       new iam.PolicyStatement({

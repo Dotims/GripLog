@@ -1,9 +1,10 @@
 name: Deploy
 
-# Called by CI after a green run on main, or started by hand.
-# Needs two repository variables: AWS_DEPLOY_ROLE_ARN and AWS_SEED_ROLE_ARN (outputs of the
-# GripLogCi stack, see infra/README.md). No AWS keys are stored: the job proves who it is with a
-# token GitHub signs for it, and AWS answers with credentials that last an hour.
+# Called by CI after a green run on main, or started by hand from main.
+# Needs the repository variable AWS_DEPLOY_ROLE_ARN (an output of the GripLogCi stack, see
+# infra/README.md). No AWS keys are stored: the job proves who it is with a token GitHub signs
+# for it, and AWS answers with credentials that last an hour. AWS gives them only to this file
+# as it is on main, so a copy edited on another branch cannot deploy, whatever its `if` says.
 on:
   workflow_call:
   workflow_dispatch:
@@ -23,7 +24,8 @@ env:
 jobs:
   deploy:
     name: Deploy to AWS
-    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    # The branch check saves a run that AWS would refuse anyway.
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
@@ -39,6 +41,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             infra/package-lock.json
+
+      # When AWS refuses the role, this line is what to compare with its trust policy.
+      - name: Show who this job is to AWS
+        run: node infra/scripts/oidc-subject.mjs
 
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:

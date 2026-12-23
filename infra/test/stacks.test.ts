@@ -288,10 +288,14 @@ const trusts = (subject: string) => ({
 });
 
 describe("the deploy role", () => {
-  it("can be taken by one job of one repository only", () => {
+  it("can be taken only by the deploy workflow as it is on main, in the production environment", () => {
+    // A copy of the workflow on another branch ends in another ref, so it is another subject.
     ci.hasResourceProperties("AWS::IAM::Role", {
       Description: Match.stringLikeRegexp("deploy job"),
-      ...trusts("repo:octo/griplog:environment:production"),
+      ...trusts(
+        "repo:octo/griplog:environment:production:job_workflow_ref:" +
+          "octo/griplog/.github/workflows/deploy.yml@refs/heads/main",
+      ),
     });
   });
 
@@ -311,11 +315,25 @@ describe("the deploy role", () => {
 });
 
 describe("the role that refreshes the demo data", () => {
-  it("can be taken by jobs on the main branch only, so not by a pull request or a fork", () => {
+  it("can be taken only by the nightly workflow as it is on main", () => {
     ci.hasResourceProperties("AWS::IAM::Role", {
       Description: Match.stringLikeRegexp("demo data"),
-      ...trusts("repo:octo/griplog:ref:refs/heads/main"),
+      ...trusts(
+        "repo:octo/griplog:ref:refs/heads/main:job_workflow_ref:" +
+          "octo/griplog/.github/workflows/demo-data.yml@refs/heads/main",
+      ),
     });
+  });
+
+  it("is a different subject from the deploy role, so neither job can take the other's role", () => {
+    const subjects = Object.values(ci.findResources("AWS::IAM::Role")).map(
+      (role) =>
+        role.Properties.AssumeRolePolicyDocument.Statement[0].Condition.StringEquals[
+          "token.actions.githubusercontent.com:sub"
+        ] as string,
+    );
+
+    expect(new Set(subjects).size).toBe(2);
   });
 
   it("finds the deployment and reads the seed token, and can change nothing", () => {

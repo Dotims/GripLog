@@ -10,12 +10,14 @@ A deploy job needs to act in the AWS account. An access key saved as a GitHub se
 
 GitHub signs a token for each job, and AWS trades it for credentials that last an hour (OpenID Connect). No AWS key exists outside AWS.
 
-There are two roles, and each trusts one kind of job:
+There are two roles, and each trusts one job:
 
-- **Deploy** can be taken only by a job in the `production` environment of this repository, and that environment accepts the `main` branch only.
-- **Seed**, for the nightly refresh of the demo data, can be taken by jobs on `main`. It can read the stack's outputs and one secret, and cannot change anything.
+- **Deploy** can be taken only by the job of `deploy.yml` as that file is on `main`, running in the `production` environment.
+- **Seed**, for the nightly refresh of the demo data, can be taken only by the job of `demo-data.yml` as that file is on `main`. It can read the stack's outputs and one secret, and cannot change anything.
 
-A pull request or a fork gets neither. The workflows skip themselves when the role variables are not set, so a fork's CI stays green.
+By default the identity GitHub presents names the repository and the branch or environment, but not the workflow. That leaves two gaps. A branch can edit its own copy of a workflow, so a check written inside the file protects nothing, and the only thing between another branch and production would be a setting of the GitHub environment. And two jobs on `main` would look the same to AWS, so code running in the nightly job could ask for the deploy role. The repository is therefore set up to put the workflow file and the branch it was read from into the identity, and each role's trust policy equals one such identity exactly. Without that setup AWS refuses both jobs, so a forgotten step fails closed.
+
+A pull request or a fork gets neither role. The workflows skip themselves when the role variables are not set, so a fork's CI stays green.
 
 ## The weak spot
 
@@ -23,4 +25,4 @@ The deploy role steps into the roles `cdk bootstrap` created, and by default tho
 
 ## What it costs
 
-A one-time setup of two repository variables and one environment, written down in `infra/README.md`.
+A one-time setup of the identity format, two repository variables and one environment, written down in `infra/README.md`. Renaming a workflow file means redeploying the roles.

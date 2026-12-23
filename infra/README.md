@@ -59,6 +59,12 @@ It prints the address of the deployment and two role ARNs. The first run takes a
 Then let GitHub Actions take over. In the repository:
 
 ```bash
+# GitHub names the workflow file and its branch in the identity it presents to AWS.
+# The roles trust exactly that, so without this step AWS refuses both jobs.
+gh api -X PUT repos/{owner}/{repo}/actions/oidc/customization/sub -F use_default=false \
+  -f "include_claim_keys[]=repo" -f "include_claim_keys[]=context" \
+  -f "include_claim_keys[]=job_workflow_ref"
+
 gh variable set AWS_DEPLOY_ROLE_ARN --body "<Deploy role>"
 gh variable set AWS_SEED_ROLE_ARN --body "<Seed role>"
 
@@ -104,14 +110,14 @@ npx cdk deploy GripLog -c databaseUrlSecret=griplog/database-url
 
 ## Access from GitHub
 
-GitHub signs a short-lived token for each job, and AWS trades it for credentials that last an hour. Two roles exist, and each trusts one kind of job only:
+GitHub signs a short-lived token for each job, and AWS trades it for credentials that last an hour. Two roles exist, and each trusts one job only:
 
-| Role   | Who can take it                                         | What it can do                                                                                                               |
-| ------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Deploy | Jobs in the `production` environment of this repository | Step into the roles `cdk bootstrap` made, write to the `app/` folder of the bucket, invalidate the CDN, read the seed token. |
-| Seed   | Jobs on the `main` branch of this repository            | Read the outputs of the stack and the seed token. It cannot change anything in AWS.                                          |
+| Role   | Who can take it                                                                            | What it can do                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Deploy | The job of `deploy.yml` as that file is on `main`, running in the `production` environment | Step into the roles `cdk bootstrap` made, write to the `app/` folder of the bucket, invalidate the CDN, read the seed token. |
+| Seed   | The job of `demo-data.yml` as that file is on `main`                                       | Read the outputs of the stack and the seed token. It cannot change anything in AWS.                                          |
 
-A pull request or a fork gets neither.
+The branch is checked by AWS, not only by GitHub. The identity a job presents includes the workflow file and the branch that file was read from, so a copy of `deploy.yml` edited on another branch, or the real one started by hand from another branch, is a different identity and gets nothing. A pull request or a fork gets nothing either, and the nightly job cannot take the deploy role. Each workflow prints the identity it presents (`This job is: ...`), which is the line to compare with the trust policy when AWS says no.
 
 One thing to know before using this in an account that holds anything else: by default the roles `cdk bootstrap` makes can create any resource, so whoever can push to `main` can change anything in the account. The demo lives in an account of its own for that reason. To narrow it, bootstrap with `--cloudformation-execution-policies` set to a policy of your choice.
 
@@ -120,6 +126,7 @@ One thing to know before using this in an account that holds anything else: by d
 ```bash
 npm run diff      # what a deploy would change
 npm test          # the templates are checked by unit tests, without an AWS account
+node scripts/lambda-check.mjs   # the API image under the Lambda runtime emulator; needs `docker compose up`
 aws logs tail /aws/lambda/<function name> --follow
 ```
 
