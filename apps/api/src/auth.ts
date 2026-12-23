@@ -24,6 +24,7 @@ export function createAuth(db: Database, env: Env, options: { rateLimit?: boolea
         session: schema.session,
         account: schema.account,
         verification: schema.verification,
+        rateLimit: schema.rateLimit,
       },
     }),
     emailAndPassword: { enabled: true, minPasswordLength: 8 },
@@ -32,6 +33,8 @@ export function createAuth(db: Database, env: Env, options: { rateLimit?: boolea
     trustedOrigins: [...env.CORS_ORIGINS, "griplog://", "exp://"],
     rateLimit: {
       enabled: options.rateLimit ?? env.NODE_ENV === "production",
+      // In the database, so the count holds when several copies of the API serve one caller.
+      storage: "database",
       window: 60,
       max: 100,
       // Password guessing and account farming get a much smaller budget than the default.

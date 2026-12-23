@@ -11,7 +11,7 @@ import type { Auth } from "./auth";
 import type { Database } from "./db/client";
 import type { Env } from "./env";
 import { CLIENT_ADDRESS_HEADER, clientAddress, rateLimitKey } from "./http/client-address";
-import { isOpenToDemo, READ_ONLY_MESSAGE, refuseDemoAccount } from "./http/demo-guard";
+import { isOpenToDemo, READ_ONLY_REFUSAL, refuseDemoAccount } from "./http/demo-guard";
 import { rateLimit, type RateLimitRule } from "./http/rate-limit";
 import type { AppEnv } from "./http/types";
 import { createLoaders } from "./graphql/loaders";
@@ -97,11 +97,11 @@ export function createApp({
 
   const demoEmail = env.DEMO_EMAIL;
   if (demoEmail) {
-    // Otherwise the first visitor could change the demo password and lock out the rest.
-    app.post("/api/auth/*", async (c, next) => {
+    // Otherwise one visitor could change the demo password, or read the sessions of the others.
+    app.on(["GET", "POST"], "/api/auth/*", async (c, next) => {
       if (isOpenToDemo(c.req.path)) return next();
       const session = await auth.api.getSession({ headers: c.req.raw.headers });
-      if (session?.user.email === demoEmail) return c.json({ error: READ_ONLY_MESSAGE }, 403);
+      if (session?.user.email === demoEmail) return c.json(READ_ONLY_REFUSAL, 403);
       await next();
     });
   }

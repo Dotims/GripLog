@@ -56,6 +56,10 @@ describe("rate limits", () => {
     authRateLimit: true,
     env: { CLIENT_IP_HEADER: "cloudfront-viewer-address" },
   });
+  const { app: secondCopy } = setupTestApp({
+    authRateLimit: true,
+    env: { CLIENT_IP_HEADER: "cloudfront-viewer-address" },
+  });
 
   it("limits callers by address before they are signed in", async () => {
     const from = (address: string) => ({ headers: { "cloudfront-viewer-address": address } });
@@ -88,6 +92,32 @@ describe("rate limits", () => {
     expect(statuses[5]).toBe(429);
     expect((await attempt("198.51.100.20:50000")).status).toBe(401);
     expect((await attempt("[2001:db8:cafe:1::17]:50000")).status).toBe(401);
+  });
+
+  it("counts sign-in attempts across every running copy of the API", async () => {
+    await register("dora@example.com");
+    const attempt = (copy: typeof guarded) =>
+      copy.request("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "cloudfront-viewer-address": "203.0.113.50:50000",
+        },
+        body: JSON.stringify({ email: "dora@example.com", password: "wrong-password" }),
+      });
+
+    // Five tries spread over two servers are still five tries.
+    const statuses = [
+      (await attempt(guarded)).status,
+      (await attempt(secondCopy)).status,
+      (await attempt(guarded)).status,
+      (await attempt(secondCopy)).status,
+      (await attempt(guarded)).status,
+    ];
+
+    expect(statuses).toEqual([401, 401, 401, 401, 401]);
+    expect((await attempt(secondCopy)).status).toBe(429);
+    expect((await attempt(guarded)).status).toBe(429);
   });
 
   it("ignores an address header the deployment did not ask for", async () => {
@@ -200,7 +230,10 @@ describe("shared demo account", () => {
 
     const refused = await push(demo.headers);
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: "The demo account is read-only" });
+    expect(await refused.json()).toEqual({
+      error: "The demo account is read-only",
+      code: "READ_ONLY",
+    });
     expect((await push(ada.headers)).status).toBe(200);
     expect((await app.request("/sync/pull", { headers: demo.headers })).status).toBe(200);
   });
@@ -307,6 +340,26 @@ describe("demo sign-in", () => {
     const lifetimeHours = (left[0]!.expiresAt.getTime() - Date.now()) / 3_600_000;
     expect(lifetimeHours).toBeGreaterThan(23);
     expect(lifetimeHours).toBeLessThanOrEqual(24);
+  });
+
+  it("keeps no address or browser on a demo session, and shows nobody the list", async () => {
+    const demo = await signUp(DEMO);
+    const ada = await signUp("ada@example.com");
+    const visitor = await app.request("/api/auth/sign-in/demo", {
+      method: "POST",
+      headers: { "User-Agent": "Visitor/1.0", "X-Forwarded-For": "203.0.113.77" },
+    });
+    const headers = { Authorization: `Bearer ${visitor.headers.get("set-auth-token")}` };
+
+    const stored = await db.select().from(session).where(eq(session.userId, demo.userId));
+    expect(stored.map((row) => [row.ipAddress, row.userAgent])).toContainEqual(["", ""]);
+    // Listing the sessions of a shared account would hand every visitor the tokens of the rest.
+    expect((await app.request("/api/auth/list-sessions", { headers })).status).toBe(403);
+    expect((await app.request("/api/auth/list-accounts", { headers })).status).toBe(403);
+    expect((await app.request("/api/auth/get-session", { headers })).status).toBe(200);
+    expect((await app.request("/api/auth/list-sessions", { headers: ada.headers })).status).toBe(
+      200,
+    );
   });
 
   it("answers 404 until the account exists, and where no demo is configured", async () => {

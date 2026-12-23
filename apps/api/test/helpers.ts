@@ -22,7 +22,9 @@ export function setupTestApp(options: TestAppOptions = {}) {
   const app = createApp({ db, auth, env, rateLimits: options.rateLimits ?? false });
 
   beforeEach(async () => {
-    await db.execute(sql`truncate table "user", applied_changes restart identity cascade`);
+    await db.execute(
+      sql`truncate table "user", applied_changes, rate_limit restart identity cascade`,
+    );
   });
   afterAll(close);
 

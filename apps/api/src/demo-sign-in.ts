@@ -27,7 +27,11 @@ export const demoSignIn = (email: string) =>
           ],
         });
         // "Do not remember me": the session ends after a day and is never extended.
-        const session = await ctx.context.internalAdapter.createSession(user.id, true);
+        // No address or browser is kept: the account is shared, its sessions are nobody's.
+        const session = await ctx.context.internalAdapter.createSession(user.id, true, {
+          ipAddress: "",
+          userAgent: "",
+        });
         if (!session) {
           throw new APIError("INTERNAL_SERVER_ERROR", { message: "Could not start a session" });
         }
