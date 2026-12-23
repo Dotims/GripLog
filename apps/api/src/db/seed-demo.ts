@@ -174,12 +174,20 @@ if (!athletePassword) {
 }
 if (url && followerEmail) throw new Error("--follower works on a local database only.");
 
+// On a deployment nothing about the shared account is guessed: its password is public, so it is
+// only safe while the server guards that exact email.
+const demoEmail = process.env.DEMO_EMAIL ?? (url ? undefined : "demo@griplog.dev");
+const demoPassword = process.env.DEMO_PASSWORD ?? (url ? undefined : LOCAL_PASSWORD);
+const seedToken = process.env.SEED_TOKEN;
+if (!demoEmail || !demoPassword || (url && !seedToken)) {
+  throw new Error("Set DEMO_EMAIL, DEMO_PASSWORD and SEED_TOKEN to seed a deployment.");
+}
+
 const DEMO = {
   name: "Alex Demo",
-  email: process.env.DEMO_EMAIL ?? "demo@griplog.dev",
+  email: demoEmail.toLowerCase(),
   handle: "alex",
-  // Public on purpose: the sign-in page offers it, and the account is read-only for visitors.
-  password: process.env.DEMO_PASSWORD ?? LOCAL_PASSWORD,
+  password: demoPassword,
 };
 
 /** In-process against DATABASE_URL, with the limits and the demo guard off. */
@@ -202,13 +210,14 @@ async function localApp() {
 }
 
 const local = url ? null : await localApp();
-const seedToken = process.env.SEED_TOKEN;
+/** Without the seed token: what any visitor signed in to the demo account can do. */
+const sendAsVisitor: Send = local ? local.send : (path, init) => fetch(`${url}${path}`, init);
 const send: Send = local
   ? local.send
   : (path, init) =>
-      fetch(`${url}${path}`, {
+      sendAsVisitor(path, {
         ...init,
-        headers: { ...init?.headers, ...(seedToken ? { "x-seed-token": seedToken } : {}) },
+        headers: { ...init?.headers, "x-seed-token": seedToken! },
       });
 
 const json = { "Content-Type": "application/json" };
@@ -295,6 +304,16 @@ async function storedWorkouts(login: Login): Promise<SyncWorkout[]> {
 async function seedDemoAccount(now: Date, athletes: { login: Login; workoutIds: string[] }[]) {
   const stamp = now.toISOString();
   const login = await signIn(DEMO, DEMO.password);
+  if (!local) {
+    // The guard answers before the body is read, so this empty push never writes anything.
+    const probe = await sendAsVisitor("/sync/push", post({ changes: [] }, login.headers));
+    if (probe.status !== 403) {
+      throw new Error(
+        `The server does not guard ${DEMO.email} (got ${probe.status}, expected 403). ` +
+          "Set DEMO_EMAIL on the server to this address before seeding an account with a public password.",
+      );
+    }
+  }
   const history = demoHistory(now);
   const change = (...key: (string | number)[]) => stableId("demo", "change", ...key, stamp);
 
