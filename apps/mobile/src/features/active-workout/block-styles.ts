@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
 
-import { Colors, Radii, Spacing } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
 
 /** One exercise with its sets, in the active workout and in the routine editor. */
 export const blockStyles = StyleSheet.create({
@@ -38,11 +38,6 @@ export const blockStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-  },
-  thumb: {
-    width: 44,
-    height: 44,
-    borderRadius: Radii.sm,
   },
   title: {
     flex: 1,

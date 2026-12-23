@@ -70,7 +70,6 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
             exerciseId={exercise.exerciseId}
             name={exercise.name}
             trackingType={exercise.trackingType}
-            style={blockStyles.thumb}
           />
           <View style={blockStyles.title}>
             <AppText variant="heading" numberOfLines={2}>

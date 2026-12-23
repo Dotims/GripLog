@@ -11,7 +11,7 @@ import { ChevronRight, ClipboardPlus, Repeat, Trash2, Trophy } from "lucide-reac
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText, Button, Figures, Screen, SectionLabel } from "@/components/ui";
-import { Colors, Radii, Spacing } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { toRoutineInput } from "@/features/active-workout/draft";
 import { SET_TYPE_NAMES } from "@/features/active-workout/SetTypeLabel";
@@ -148,7 +148,6 @@ export default function WorkoutDetailScreen() {
                   exerciseId={block.exerciseId}
                   name={block.exercise.name}
                   trackingType={block.exercise.trackingType}
-                  style={styles.thumb}
                 />
                 <View style={styles.flexColumn}>
                   <AppText variant="heading">{block.exercise.name}</AppText>
@@ -256,11 +255,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.6,
-  },
-  thumb: {
-    width: 44,
-    height: 44,
-    borderRadius: Radii.sm,
   },
   flexColumn: {
     flex: 1,

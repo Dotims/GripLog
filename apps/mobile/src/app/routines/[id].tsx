@@ -4,7 +4,7 @@ import { Pencil, Play, Trash2 } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 
 import { AppText, Button, Screen } from "@/components/ui";
-import { Colors, Radii, Spacing } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 import { SupersetTag } from "@/features/active-workout/SupersetTag";
@@ -106,7 +106,6 @@ export default function RoutineDetailScreen() {
               exerciseId={exercise.exerciseId}
               trackingType={exercise.exercise.trackingType}
               name={exercise.exercise.name}
-              style={styles.thumb}
             />
             <View style={styles.flex}>
               <AppText variant="bold">{exercise.exercise.name}</AppText>
@@ -152,11 +151,6 @@ const styles = StyleSheet.create({
   divider: {
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
-  },
-  thumb: {
-    width: 48,
-    height: 48,
-    borderRadius: Radii.sm,
   },
   flex: {
     flex: 1,

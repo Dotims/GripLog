@@ -75,7 +75,6 @@ export function RoutineExerciseBlock({
           exerciseId={exercise.exerciseId}
           name={exercise.name}
           trackingType={exercise.trackingType}
-          style={blockStyles.thumb}
         />
         <View style={blockStyles.title}>
           <AppText variant="heading" numberOfLines={2}>

@@ -32,12 +32,7 @@ export function ExerciseRow({ exercise, onPress, selected, uses }: ExerciseRowPr
       testID={`exercise-${exercise.id}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <ExerciseImage
-        exerciseId={exercise.id}
-        name={name}
-        trackingType={trackingType}
-        style={styles.thumb}
-      />
+      <ExerciseImage exerciseId={exercise.id} name={name} trackingType={trackingType} />
       <View style={styles.body}>
         <AppText variant="bold" numberOfLines={2}>
           {name}
@@ -72,11 +67,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.6,
-  },
-  thumb: {
-    width: 48,
-    height: 48,
-    borderRadius: Radii.sm,
   },
   body: {
     flex: 1,

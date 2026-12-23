@@ -15,7 +15,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { LineChart } from "@/components/charts/LineChart";
 import { AppText, Screen, SectionLabel, SegmentedControl } from "@/components/ui";
-import { Colors, Radii, Spacing, tabular } from "@/constants/theme";
+import { Colors, Spacing, tabular } from "@/constants/theme";
 import { animationUrl } from "@/features/exercises/catalogue";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 import { useExercise, useExerciseHistory, useExerciseRecords } from "@/features/exercises/hooks";
@@ -100,13 +100,16 @@ export default function ExerciseDetailScreen() {
     <Screen scroll edges={[]} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ headerTitle: "" }} />
 
-      <ExerciseImage
-        exerciseId={exercise.id}
-        trackingType={exercise.trackingType}
-        name={exercise.name}
-        animated
-        style={styles.image}
-      />
+      {/* No picture, no panel: an empty light block on top of the screen says nothing. */}
+      {animationUrl(exercise.id) ? (
+        <ExerciseImage
+          exerciseId={exercise.id}
+          trackingType={exercise.trackingType}
+          name={exercise.name}
+          animated
+          variant="hero"
+        />
+      ) : null}
 
       <View style={styles.titleBlock}>
         <AppText variant="display" accessibilityRole="header">
@@ -280,11 +283,6 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: Spacing.xl,
-  },
-  image: {
-    width: "100%",
-    aspectRatio: 4 / 3,
-    borderRadius: Radii.md,
   },
   titleBlock: {
     gap: Spacing.xs,

@@ -25,6 +25,10 @@ export const Colors = {
   chartIdle: "#34343A",
   /** Behind exercise animations, which have a white background. */
   media: "#FFFFFF",
+  /** Laid over the panel and its picture to soften the white. */
+  mediaShade: "rgba(10, 10, 11, 0.08)",
+  /** The glyph on the panel when an exercise has no picture. */
+  mediaInk: "#6E6E77",
 } as const;
 
 /** Onest in four weights, loaded in the root layout. */

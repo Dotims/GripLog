@@ -12,7 +12,7 @@ import {
   Screen,
   SectionLabel,
 } from "@/components/ui";
-import { Colors, Radii, Spacing, tabular } from "@/constants/theme";
+import { Colors, Spacing, tabular } from "@/constants/theme";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 import { useExerciseHistory, useExercises, useExerciseUsage } from "@/features/exercises/hooks";
 import { groupSessions } from "@/features/exercises/sessions";
@@ -159,7 +159,7 @@ function LiftGoalEditor({
                 pressed && styles.pressed,
               ]}
             >
-              <ExerciseImage exerciseId={exercise.id} name={exercise.name} style={styles.thumb} />
+              <ExerciseImage exerciseId={exercise.id} name={exercise.name} />
               <AppText variant="bold" style={styles.flex} numberOfLines={1}>
                 {exercise.name}
               </AppText>
@@ -246,11 +246,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.6,
-  },
-  thumb: {
-    width: 40,
-    height: 40,
-    borderRadius: Radii.sm,
   },
   radio: {
     width: 22,
