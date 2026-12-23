@@ -7,9 +7,9 @@ import { runMigrations } from "./db/migrate";
 import { loadEnv } from "./env";
 
 const env = loadEnv();
-await runMigrations(env.DATABASE_URL);
+if (env.MIGRATE_ON_START) await runMigrations(env.DATABASE_URL);
 
-const { db, close } = createDatabase(env.DATABASE_URL);
+const { db, close } = createDatabase(env.DATABASE_URL, { poolMax: env.DATABASE_POOL_MAX });
 const app = createApp({ db, auth: createAuth(db, env), env, log: true });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

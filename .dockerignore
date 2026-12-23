@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.next
+**/.expo
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+docs
+apps/mobile/assets
+apps/mobile/e2e
+**/*.test.ts
+**/*.test.tsx

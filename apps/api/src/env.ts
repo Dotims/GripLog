@@ -10,6 +10,13 @@ const schema = z.object({
     .string()
     .default("http://localhost:5173")
     .transform((value) => value.split(",").map((origin) => origin.trim())),
+  /** Connections one server process may hold; keep it small where many instances run. */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+  /** Off where a deploy step migrates once, so parallel cold starts do not race. */
+  MIGRATE_ON_START: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   /** Email of the shared demo account. It can sign in, read, like and follow, nothing else. */
   DEMO_EMAIL: z.email().optional(),
   /** New accounts allowed per day, for a public deployment nobody moderates. */

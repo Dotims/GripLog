@@ -3,8 +3,8 @@ import postgres from "postgres";
 
 import * as schema from "./schema";
 
-export function createDatabase(url: string) {
-  const client = postgres(url, { max: 10, onnotice: () => {} });
+export function createDatabase(url: string, options: { poolMax?: number } = {}) {
+  const client = postgres(url, { max: options.poolMax ?? 10, onnotice: () => {} });
   const db = drizzle(client, { schema });
   return { db, close: () => client.end() };
 }
