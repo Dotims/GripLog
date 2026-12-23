@@ -5,10 +5,18 @@ name: Pages
 # worker that adds them. Before anything is published, a real browser opens the build from a
 # stand-in file host: it has to isolate itself, open SQLite and show the sample training.
 # After publishing, the same browser asks the live address the same questions.
+# A pull request gets the build and its checks, and nothing is published.
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - .github/workflows/pages.yml
+      - apps/mobile/**
+      - packages/**
+      - package-lock.json
+      - patches/**
+  pull_request:
     paths:
       - .github/workflows/pages.yml
       - apps/mobile/**
@@ -20,9 +28,10 @@ permissions:
   contents: read
 
 # One deployment at a time, and a running one is left to finish.
+# A pull request has its own queue, where a newer commit replaces the run of an older one.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pages-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -73,7 +82,13 @@ jobs:
         working-directory: apps/mobile
         run: node scripts/static-demo-check.mjs dist "/${{ github.event.repository.name }}"
 
+      # axe on the main screens, from the home screen to a finished workout: WCAG 2.2 A and AA.
+      - name: Walk the screens with axe
+        working-directory: apps/mobile
+        run: node scripts/accessibility-check.mjs dist "/${{ github.event.repository.name }}"
+
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main'
         with:
           path: apps/mobile/dist
 

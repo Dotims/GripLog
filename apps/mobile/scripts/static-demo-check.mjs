@@ -2,48 +2,18 @@
 // the app has to isolate itself, open its database and show the sample training, at phone and
 // desktop size. Usage: node scripts/static-demo-check.mjs <folder of the build> [/BasePath]
 // Given an address instead of a folder, it asks the published copy the same questions.
-import { createReadStream, existsSync, statSync } from "node:fs";
-import { createServer } from "node:http";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
+
+import { fileHost } from "./file-host.mjs";
 
 const published = /^https?:/.test(process.argv[2] ?? "") ? new URL(process.argv[2]) : undefined;
 const root = path.resolve(process.argv[2] ?? "dist");
 const base = (published?.pathname ?? process.argv[3] ?? "/GripLog").replace(/\/+$/, "");
 
-const TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
-  ".wasm": "application/wasm",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
-  ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
-  ".ttf": "font/ttf",
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-};
-
-/** Files under the base path, 404.html for the rest, and no header beyond the type: a file host. */
-const server = createServer((request, response) => {
-  const { pathname } = new URL(request.url, "http://file-host");
-  const inside = pathname === base || pathname.startsWith(`${base}/`);
-  let file = inside ? path.join(root, decodeURIComponent(pathname.slice(base.length))) : "";
-  if (file && existsSync(file) && statSync(file).isDirectory())
-    file = path.join(file, "index.html");
-  const found = file.startsWith(root) && existsSync(file) && statSync(file).isFile();
-  const served = found ? file : path.join(root, "404.html");
-  response.writeHead(found ? 200 : 404, {
-    "content-type": TYPES[path.extname(served)] ?? "application/octet-stream",
-  });
-  createReadStream(served).pipe(response);
-});
-if (!published) await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const origin = published?.origin ?? `http://127.0.0.1:${server.address().port}`;
+const host = published ? undefined : await fileHost(root, base);
+const origin = published?.origin ?? host.origin;
 
 const failures = [];
 function expect(what, passed, detail) {
@@ -113,7 +83,7 @@ try {
   await desktop.close();
 } finally {
   await browser.close();
-  server.close();
+  host?.close();
 }
 
 if (failures.length > 0) {
