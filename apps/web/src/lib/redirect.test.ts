@@ -25,6 +25,21 @@ describe("safeRedirectPath", () => {
     }
   });
 
+  it.each([
+    "/.//evil.example",
+    "/x/..//evil.example",
+    "/%2e//evil.example",
+    "/\\evil.example",
+    "//evil.example",
+  ])("falls back for %s, which a browser would read as another host", (target) => {
+    expect(safeRedirectPath(target)).toBe("/");
+    expect(loginPath(target)).toBe("/login");
+  });
+
+  it("still normalises dot segments that stay on this site", () => {
+    expect(safeRedirectPath("/workouts/../progress")).toBe("/progress");
+  });
+
   it("never loops back to the login page", () => {
     expect(safeRedirectPath("/login?next=/login")).toBe("/");
   });

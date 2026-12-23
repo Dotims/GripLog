@@ -8,7 +8,9 @@ export function safeRedirectPath(target: string | null | undefined, fallback = "
   try {
     const url = new URL(target, ORIGIN);
     if (url.origin !== ORIGIN || url.pathname.startsWith("/login")) return fallback;
-    return `${url.pathname}${url.search}${url.hash}`;
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    // Dot segments collapse, and a path left starting with "//" names another host to a browser.
+    return path.startsWith("//") ? fallback : path;
   } catch {
     return fallback;
   }
