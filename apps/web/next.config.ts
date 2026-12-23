@@ -15,6 +15,10 @@ const config: NextConfig = {
   poweredByHeader: false,
   // The only raster asset is a 7 kB logo, so the image optimizer would be dead weight in the container.
   images: { unoptimized: true },
+  cacheLife: {
+    // Public pages: refreshed in the background every minute, never served older than five.
+    publicPage: { stale: 60, revalidate: 60, expire: 300 },
+  },
   // Rewrites are resolved at build time: API_URL has to be set when the app is built.
   async rewrites() {
     return [
