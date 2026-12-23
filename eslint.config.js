@@ -18,6 +18,7 @@ export default defineConfig([
     "**/next-env.d.ts",
     "**/playwright-report",
     "**/test-results",
+    "**/storybook-static",
     "apps/mobile",
   ]),
   js.configs.recommended,

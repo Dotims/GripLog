@@ -70,6 +70,9 @@ jobs:
       # Playwright builds the web app and starts it next to the API, see apps/web/playwright.config.ts.
       - run: npm run test:e2e -w @griplog/web
 
+      # Builds Storybook, then opens each story on its own: it has to render and to pass axe.
+      - run: npm run test:stories -w @griplog/web
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

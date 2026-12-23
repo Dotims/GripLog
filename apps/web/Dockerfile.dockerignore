@@ -14,6 +14,9 @@
 **/.env.*
 !**/.env.example
 apps/web/next-env.d.ts
+apps/web/.storybook
+apps/web/storybook-static
+**/*.stories.tsx
 apps/web/test-results
 apps/web/playwright-report
 apps/web/blob-report

@@ -8,3 +8,4 @@ test-results/
 playwright-report/
 blob-report/
 lighthouse-report/
+storybook-static/

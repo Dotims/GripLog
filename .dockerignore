@@ -12,6 +12,9 @@
 **/*.test.tsx
 apps/web/e2e
 apps/web/playwright.config.ts
+apps/web/playwright.stories.config.ts
+apps/web/.storybook
+**/*.stories.tsx
 **/*.md
 .git
 .github

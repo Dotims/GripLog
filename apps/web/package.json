@@ -10,6 +10,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "lighthouse": "node scripts/lighthouse.mjs",
+    "storybook": "storybook dev --port 6006",
+    "build-storybook": "storybook build",
+    "test:stories": "storybook build --quiet && playwright test --config playwright.stories.config.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint ."
   },
@@ -26,6 +29,8 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
+    "@storybook/addon-a11y": "^11.1.0",
+    "@storybook/nextjs-vite": "^11.1.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
@@ -37,6 +42,7 @@
     "chrome-launcher": "^1.2.3",
     "jsdom": "^31.3.0",
     "lighthouse": "^13.9.1",
+    "storybook": "^11.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3"
   }
