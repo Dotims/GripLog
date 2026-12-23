@@ -12,6 +12,8 @@ import { useEffect } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import "@/lib/show-in-phone-frame";
+
 import { Colors, Fonts } from "@/constants/theme";
 import { DatabaseProvider } from "@/db/DatabaseProvider";
 import { startRestNotifications } from "@/features/active-workout/rest-notification";

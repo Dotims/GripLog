@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0A0A0B" />
+    <meta name="robots" content="noindex" />
+    <title>GripLog: the phone app in your browser</title>
+    <script>
+      // The app sends wide windows here; a phone, or a narrow window, gets the app itself.
+      // Only an address on this site, under this page's own folder, is ever opened.
+      var folder = location.pathname.replace(/[^/]*$/, "");
+      var query = new URLSearchParams(location.search);
+      var app = folder;
+      try {
+        var asked = new URL(query.get("path") || folder, location.origin);
+        var inside = asked.origin === location.origin && asked.pathname.indexOf(folder) === 0;
+        if (inside) app = asked.pathname + asked.search;
+      } catch (error) {
+        // Not an address at all: the app's first page it is.
+      }
+      if (window.innerWidth < 700) location.replace(app);
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: #0a0a0b;
+        color: #f4f4f6;
+        font:
+          400 16px/1.55 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        min-height: 100%;
+        padding: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(32px, 6vw, 96px);
+      }
+      .about {
+        max-width: 21rem;
+      }
+      .label {
+        margin: 0 0 12px;
+        color: #9b9ba4;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 0 0 16px;
+        font-size: 40px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+      p {
+        margin: 0 0 12px;
+        color: #c9c9d1;
+      }
+      .quiet {
+        color: #9b9ba4;
+        font-size: 14px;
+      }
+      a {
+        color: #f4f4f6;
+        text-decoration-color: #ff4757;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 4px;
+      }
+      a:hover {
+        color: #ff4757;
+      }
+      a:focus-visible {
+        outline: 2px solid #ff4757;
+        outline-offset: 4px;
+        border-radius: 2px;
+      }
+      .links {
+        margin-top: 24px;
+      }
+      /* A phone's proportions, as tall as the window allows. */
+      .phone {
+        flex: none;
+        box-sizing: border-box;
+        height: min(844px, calc(100vh - 48px));
+        aspect-ratio: 390 / 844;
+        padding: 10px;
+        border: 1px solid rgb(255 255 255 / 0.1);
+        border-radius: 46px;
+        background: #141416;
+        box-shadow: 0 24px 80px rgb(0 0 0 / 0.55);
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        border-radius: 36px;
+        background: #0a0a0b;
+      }
+      @media (max-width: 900px) {
+        .about {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <main>
+      <section class="about">
+        <p class="label">Phone app, live</p>
+        <h1>GripLog</h1>
+        <p>
+          This is the Android and iOS app, running in your browser from the same code. Its SQLite
+          database is compiled to WebAssembly, so what you log stays in this tab.
+        </p>
+        <p id="demo" hidden>
+          It opens on a year of sample training. Start a workout, open a routine, check a lift.
+        </p>
+        <p class="quiet">
+          Needs Chrome, Edge or Firefox. On a phone this address is the app itself.
+        </p>
+        <p class="links"><a href="https://github.com/Dotims/GripLog">Source on GitHub</a></p>
+      </section>
+      <div class="phone">
+        <iframe id="app" title="GripLog phone app" allow="cross-origin-isolated"></iframe>
+      </div>
+    </main>
+    <script>
+      document.getElementById("app").src = app;
+      document.getElementById("demo").hidden = query.get("demo") !== "1";
+    </script>
+  </body>
+</html>
