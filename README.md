@@ -53,7 +53,7 @@ The recording and the screenshots show my real history: 163 workouts and about 3
 
 - Background sync between devices. While you train, the phone stays the source of truth.
 - Find friends by name or in the suggestions, follow them and like their workouts in the Friends feed.
-- A web app: a dashboard with the feed and a progress chart for every exercise, and public pages for a profile and a single workout that open without an account.
+- A web app: a dashboard with this week against the last one, a map of training days, best lifts, the feed and a progress chart for every exercise. Public pages for a profile and a single workout open without an account.
 - An MCP server, so Claude or another MCP client can answer "how is my bench going?" from your history.
 
 ## How it works
@@ -125,6 +125,7 @@ The training rules (1RM estimates, progression, records, goals), the Hevy parser
 - Jest and React Native Testing Library cover the repositories (real migrations on sql.js), the Zustand stores, the sync engine and components.
 - Maestro flows in `apps/mobile/e2e` log a workout and create a routine.
 - The web app has component tests (Vitest, Testing Library) and a Playwright suite that runs the production build against a real API and database, with axe checks for WCAG 2.2 AA at desktop and phone widths.
+- A Lighthouse workflow loads the landing page, the sign-in page and a public profile of a seeded production build three times each, as a phone on slow 4G. It fails under 100 for accessibility or 75 for performance, on a largest paint after 2.5 s or a layout shift over 0.1.
 - GitHub Actions runs format, lint, typecheck and every test suite on each push and pull request.
 - A second CI job builds the container images of the API and the web app with `docker compose`, signs up and reads through the running containers. Then it runs the same images under the AWS Lambda runtime emulator, on a read-only filesystem, and sends them the events API Gateway sends. The images that get deployed are the images that were tested, in the way they will run.
 - The AWS infrastructure is code too, and its templates are unit-tested without an AWS account: what the CDN may cache, which paths reach the API, what each deploy role is allowed to do.
@@ -215,14 +216,19 @@ The app works without the API; an account only adds sync and the social feed. To
 npm run dev -w @griplog/web     # http://localhost:3001, forwards /api/auth, /graphql, /sync and /public to the API
 ```
 
-Two halves. The dashboard is for signed-in athletes: the feed of the people you follow, a progress chart for every exercise, workout detail and settings. It talks to the API over GraphQL, and anyone without a session is sent to the sign-in page.
+Three parts. Signed out, `/` is a landing page: what the project is, how it is built, and the phone app itself running in a frame once the visitor starts it. The demo button on it opens the shared read-only account.
 
-The public half is rendered on the server and needs no account: `/u/<handle>` shows a profile with a training heatmap and best lifts, `/w/<id>` one workout. A profile stays private until its owner picks a handle and publishes it in Settings. Each public page has its own title, description and a generated preview image with the real numbers.
+The dashboard is for signed-in athletes. Home compares this week with the last one, shows the streak, a map of training days and the best lifts, and under them the feed of the people you follow. Progress has a chart for every exercise (estimated 1RM, top weight or volume) with the sessions that set a record marked, and a suggestion for the next session. It talks to the API over GraphQL, and anyone without a session is sent to the sign-in page.
 
-The browser talks to one origin only. Configuration is two variables read when the server starts, `API_URL` and `SITE_URL`, so one build runs anywhere.
+The public pages are rendered on the server and need no account: `/u/<handle>` shows a profile with a training heatmap and best lifts, `/w/<id>` one workout. A profile stays private until its owner picks a handle and publishes it in Settings. Each public page has its own title, description and a generated preview image with the real numbers.
+
+The browser talks to one origin only. Configuration is read when the server starts, so one build runs anywhere: `API_URL`, `SITE_URL`, and `PHONE_APP_PATH` where the phone app's browser build is served next to the site (without it the landing page keeps a still image).
 
 <p align="center">
-  <img src="docs/media/web-progress.png" alt="Web dashboard: estimated 1RM chart and next-session suggestion" />
+  <img src="docs/media/web-home.png" alt="Web dashboard, home: this week against last week, a 30-week streak, a map of training days and the five best lifts" />
+</p>
+<p align="center">
+  <img src="docs/media/web-progress.png" alt="Web dashboard, progress: an estimated 1RM chart with axes and record marks, and the suggestion for the next session" />
 </p>
 
 ### MCP server

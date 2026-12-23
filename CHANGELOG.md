@@ -13,6 +13,10 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 - **The API as a container.** `docker compose up --build` runs it next to Postgres from the image that is deployed.
 - **An Android APK built in CI** with Gradle. A version tag signs it with a private key and attaches it to the release.
 - **Public pages on the web**: a profile at `/u/<handle>` and a workout at `/w/<id>`, rendered on the server, private until the owner publishes them.
+- **A landing page** at the web app's root for signed-out visitors: what the project is, a demo button, and the phone app running live in a frame.
+- **A training overview** on the dashboard's home: this week against the last one, the streak, a map of training days and the best lifts.
+- **Progress charts with axes**, a reading under the pointer or the arrow keys, and marks on the sessions that set a record.
+- **Lighthouse budgets in CI** for the landing page, sign-in and a public profile.
 - **Decision records** in `docs/decisions/`.
 
 ### Changed
