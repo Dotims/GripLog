@@ -9,6 +9,7 @@ import { useShallow } from "zustand/react/shallow";
 import { AppText, OptionsSheet } from "@/components/ui";
 import { Colors, Fonts, Spacing } from "@/constants/theme";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
+import { PlateHint } from "@/features/plates/PlateHint";
 import { confirm } from "@/lib/dialog";
 
 import { blockStyles } from "./block-styles";
@@ -55,6 +56,10 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
   const columns = columnsFor(exercise.trackingType, unit);
   const numbers = setNumbers(exercise.sets);
   const linkedBelow = superset.position === "first" || superset.position === "middle";
+  // The plates are for the set about to be done: what was typed, else what last time suggests.
+  const nextIndex = exercise.sets.findIndex((set) => !set.completed);
+  const nextWeightKg =
+    exercise.sets[nextIndex]?.weightKg ?? exercise.previous[nextIndex]?.weightKg ?? null;
 
   return (
     <View style={[blockStyles.block, !isFirst && blockStyles.divider]}>
@@ -113,6 +118,10 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
             : `Rest ${exercise.restSeconds > 0 ? formatClock(exercise.restSeconds) : "off"}`}
         </AppText>
       </Pressable>
+
+      {exercise.trackingType === "weight_reps" ? (
+        <PlateHint exerciseId={exercise.exerciseId} weightKg={nextWeightKg} unit={unit} />
+      ) : null}
 
       <View
         style={blockStyles.tableHeader}
