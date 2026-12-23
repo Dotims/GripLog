@@ -102,7 +102,6 @@ export function FollowingFeed({ header }: { header: ReactElement }) {
       ListEmptyComponent={
         IS_STATIC_HOST ? (
           <EmptyState
-            icon={Users}
             title="Friends need the server"
             message="This copy runs in your browser alone. In the installed app, the workouts of people you follow show up here."
           />
