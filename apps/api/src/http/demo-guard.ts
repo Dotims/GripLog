@@ -6,6 +6,7 @@ export const READ_ONLY_MESSAGE = "The demo account is read-only";
 
 /** Auth calls the shared demo account may still make; changing its password is not one of them. */
 const AUTH_OPEN_TO_DEMO = new Set([
+  "/api/auth/sign-in/demo",
   "/api/auth/sign-in/email",
   "/api/auth/sign-up/email",
   "/api/auth/sign-out",

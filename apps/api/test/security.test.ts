@@ -1,7 +1,9 @@
+import { eq } from "drizzle-orm";
 import { parse } from "graphql";
 import { describe, expect, it } from "vitest";
 
 import { GRAPHQL_BODY_LIMIT } from "../src/app";
+import { session } from "../src/db/schema";
 import { isOpenToReadOnly } from "../src/graphql/read-only";
 import { change, setupTestApp, workout } from "./helpers";
 
@@ -245,6 +247,80 @@ describe("shared demo account", () => {
     });
 
     expect(await liked.json()).toEqual({ data: { likeWorkout: { likedByMe: true } } });
+  });
+});
+
+describe("demo sign-in", () => {
+  const DEMO = "demo@example.com";
+  const { app, db, signUp } = setupTestApp({ env: { DEMO_EMAIL: DEMO } });
+  const { app: limited, signUp: register } = setupTestApp({
+    authRateLimit: true,
+    env: { DEMO_EMAIL: DEMO },
+  });
+  const { app: withoutDemo } = setupTestApp();
+  const enter = (target = app) => target.request("/api/auth/sign-in/demo", { method: "POST" });
+
+  it("lets any visitor in with one request and no password", async () => {
+    const demo = await signUp(DEMO, "Alex Demo");
+
+    const response = await enter();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ user: { id: demo.userId, name: "Alex Demo" } });
+    const token = response.headers.get("set-auth-token");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    expect((await app.request("/sync/pull", { headers })).status).toBe(200);
+    // What it opens is still the read-only account.
+    const push = await app.request("/sync/push", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ changes: [change(workout())] }),
+    });
+    expect(push.status).toBe(403);
+  });
+
+  it("works again for a browser that already holds a demo session", async () => {
+    await signUp(DEMO);
+    const cookie = (await enter()).headers.get("set-cookie")!.split(";")[0]!;
+
+    const again = await app.request("/api/auth/sign-in/demo", {
+      method: "POST",
+      headers: { Cookie: cookie },
+    });
+
+    expect(again.status).toBe(200);
+  });
+
+  it("starts sessions that end within a day and clears the expired ones", async () => {
+    const demo = await signUp(DEMO);
+    await enter();
+    const mine = eq(session.userId, demo.userId);
+    await db
+      .update(session)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(mine);
+
+    await enter();
+
+    const left = await db.select().from(session).where(mine);
+    expect(left).toHaveLength(1);
+    const lifetimeHours = (left[0]!.expiresAt.getTime() - Date.now()) / 3_600_000;
+    expect(lifetimeHours).toBeGreaterThan(23);
+    expect(lifetimeHours).toBeLessThanOrEqual(24);
+  });
+
+  it("answers 404 until the account exists, and where no demo is configured", async () => {
+    expect((await enter()).status).toBe(404);
+    expect((await enter(withoutDemo)).status).toBe(404);
+  });
+
+  it("is limited per address like the other ways in", async () => {
+    await register(DEMO);
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i += 1) statuses.push((await enter(limited)).status);
+
+    expect(statuses.slice(0, 10).every((status) => status === 200)).toBe(true);
+    expect(statuses[10]).toBe(429);
   });
 });
 

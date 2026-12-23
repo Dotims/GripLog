@@ -7,6 +7,7 @@ import { count, gt } from "drizzle-orm";
 
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
+import { demoSignIn } from "./demo-sign-in";
 import type { Env } from "./env";
 import { CLIENT_ADDRESS_HEADER } from "./http/client-address";
 
@@ -27,7 +28,7 @@ export function createAuth(db: Database, env: Env, options: { rateLimit?: boolea
     }),
     emailAndPassword: { enabled: true, minPasswordLength: 8 },
     // bearer() lets scripts and the MCP server send a session token.
-    plugins: [expo(), bearer()],
+    plugins: [expo(), bearer(), ...(env.DEMO_EMAIL ? [demoSignIn(env.DEMO_EMAIL)] : [])],
     trustedOrigins: [...env.CORS_ORIGINS, "griplog://", "exp://"],
     rateLimit: {
       enabled: options.rateLimit ?? env.NODE_ENV === "production",
