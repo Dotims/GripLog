@@ -331,17 +331,19 @@ const like = (login: Login, workoutId: string, on = true) =>
     { workoutId },
   );
 
-/** Every workout the account has on the server, tombstones left out. */
-async function storedWorkouts(login: Login): Promise<SyncWorkout[]> {
-  const found: SyncWorkout[] = [];
+/** Every workout and routine the account has on the server, tombstones left out. */
+async function storedRows(login: Login) {
+  const workouts: SyncWorkout[] = [];
+  const routines: SyncRoutine[] = [];
   for (let cursor = "0"; ;) {
     const response = await send(`/sync/pull?cursor=${cursor}&limit=500`, {
       headers: login.headers,
     });
     if (!response.ok) throw new Error(`Pull failed: ${response.status}`);
     const page = syncPullResponseSchema.parse(await response.json());
-    found.push(...page.workouts.filter((workout) => !workout.deletedAt));
-    if (!page.hasMore) return found;
+    workouts.push(...page.workouts.filter((workout) => !workout.deletedAt));
+    routines.push(...page.routines.filter((routine) => !routine.deletedAt));
+    if (!page.hasMore) return { workouts, routines };
     cursor = page.cursor;
   }
 }
@@ -356,58 +358,53 @@ async function seedDemoAccount(
   const history = demoHistory(now);
   const change = (...key: (string | number)[]) => stableId("demo", "change", ...key, stamp);
 
+  // The generator hands out the ids, the same ones the phone app's own demo data gets.
   const routines: SyncRoutine[] = history.routines.map((routine, position) => ({
-    id: stableId("demo", "routine", routine.key),
+    id: routine.id,
     name: routine.name,
     notes: routine.notes,
     position,
     updatedAt: stamp,
     deletedAt: null,
     exercises: routine.exercises.map((exercise, at) => ({
-      id: stableId("demo", "routine", routine.key, at),
-      exerciseId: exercise.exerciseId,
+      ...exercise,
       position: at,
-      restSeconds: exercise.restSeconds,
       notes: null,
-      supersetId: exercise.supersetId,
       sets: exercise.sets.map((set, setAt) => ({
-        id: stableId("demo", "routine", routine.key, at, setAt),
+        ...set,
         position: setAt,
         weightKg: null,
         distanceMeters: null,
-        ...set,
       })),
     })),
   }));
   const workouts: SyncWorkout[] = history.workouts.map((workout) => ({
-    id: stableId("demo", workout.key),
+    id: workout.id,
     title: workout.title,
     notes: workout.notes,
     startedAt: workout.startedAt,
     endedAt: workout.endedAt,
-    routineId: stableId("demo", "routine", workout.routineKey),
+    routineId: workout.routineId,
     source: "app",
     updatedAt: stamp,
     deletedAt: null,
     exercises: workout.exercises.map((exercise, at) => ({
-      id: stableId("demo", workout.key, at),
-      exerciseId: exercise.exerciseId,
+      ...exercise,
       position: at,
-      notes: exercise.notes,
-      supersetId: exercise.supersetId,
-      sets: exercise.sets.map((set, setAt) => ({
-        id: stableId("demo", workout.key, at, setAt),
-        position: setAt,
-        ...set,
-      })),
+      sets: exercise.sets.map((set, setAt) => ({ ...set, position: setAt })),
     })),
   }));
 
-  // Sessions the generator no longer has (a week that rolled out of the year) are deleted.
-  const current = new Set(workouts.map((workout) => workout.id));
-  const stale = (await storedWorkouts(login))
-    .filter((workout) => !current.has(workout.id))
-    .map((workout) => ({ ...workout, updatedAt: stamp, deletedAt: stamp }));
+  // What the generator no longer has (a week that rolled out of the year) is deleted.
+  const stored = await storedRows(login);
+  const gone = <Row extends { id: string }>(rows: Row[], current: { id: string }[]) => {
+    const ids = new Set(current.map((row) => row.id));
+    return rows
+      .filter((row) => !ids.has(row.id))
+      .map((row) => ({ ...row, updatedAt: stamp, deletedAt: stamp }));
+  };
+  const staleWorkouts = gone(stored.workouts, workouts);
+  const staleRoutines = gone(stored.routines, routines);
 
   const { firstName, lastName, bio } = history.profile;
   await push(login, [
@@ -416,12 +413,12 @@ async function seedDemoAccount(
       entity: "profile",
       data: { firstName, lastName, bio, updatedAt: stamp },
     },
-    ...routines.map((data): SyncChange => ({
+    ...[...routines, ...staleRoutines].map((data): SyncChange => ({
       changeId: change("routine", data.id),
       entity: "routine",
       data,
     })),
-    ...[...workouts, ...stale].map((data): SyncChange => ({
+    ...[...workouts, ...staleWorkouts].map((data): SyncChange => ({
       changeId: change(data.id),
       entity: "workout",
       data,
@@ -438,7 +435,7 @@ async function seedDemoAccount(
     // Whatever visitors liked through the shared account is cleared.
     for (const workoutId of athlete.workoutIds) await like(login, workoutId, false);
   }
-  return { workouts: workouts.length, removed: stale.length };
+  return { workouts: workouts.length, removed: staleWorkouts.length + staleRoutines.length };
 }
 
 const now = new Date();

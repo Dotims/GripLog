@@ -36,6 +36,23 @@ describe("seedDemo", () => {
     expect([...exerciseIds].filter((id) => !known.has(id))).toEqual([]);
   });
 
+  it("uses the ids of the history, the ones the server's demo account has too", () => {
+    seedDemo(db, NOW, WEEKS);
+
+    const stored = db.select({ id: workouts.id }).from(workouts).all();
+    expect(stored.map((row) => row.id).sort()).toEqual(
+      history.workouts.map((workout) => workout.id).sort(),
+    );
+    expect(
+      db
+        .select({ id: routines.id })
+        .from(routines)
+        .all()
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual(history.routines.map((routine) => routine.id).sort());
+  });
+
   it("writes the whole history with its records and nothing to sync", () => {
     expect(seedDemo(db, NOW, WEEKS)).toBe(true);
 

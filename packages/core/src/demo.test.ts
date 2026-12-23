@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { demoHistory } from "./demo";
 import { weeklyGoal } from "./goals";
@@ -110,6 +111,34 @@ describe("demoHistory", () => {
     expect([...perWeek.values()].some((count) => count < 4)).toBe(true);
   });
 
+  it("gives every row an id that is a UUID, unique, and the same on the next run", () => {
+    const ids = [
+      ...history.routines.flatMap((routine) => [
+        routine.id,
+        ...routine.exercises.flatMap((exercise) => [
+          exercise.id,
+          ...exercise.sets.map((s) => s.id),
+        ]),
+      ]),
+      ...history.workouts.flatMap((workout) => [
+        workout.id,
+        ...workout.exercises.flatMap((exercise) => [
+          exercise.id,
+          ...exercise.sets.map((s) => s.id),
+        ]),
+      ]),
+    ];
+
+    expect(ids.length).toBeGreaterThan(5000);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => z.uuid().safeParse(id).success)).toBe(true);
+    expect(demoHistory(NOW).workouts.map((workout) => workout.id)).toEqual(
+      history.workouts.map((workout) => workout.id),
+    );
+    const routineIds = new Set(history.routines.map((routine) => routine.id));
+    expect(history.workouts.every((workout) => routineIds.has(workout.routineId))).toBe(true);
+  });
+
   it("describes the four routines the workouts came from", () => {
     expect(history.routines.map((routine) => routine.name)).toEqual([
       "Upper A",
@@ -117,7 +146,5 @@ describe("demoHistory", () => {
       "Upper B",
       "Lower B",
     ]);
-    const keys = new Set(history.routines.map((routine) => routine.key));
-    for (const workout of history.workouts) expect(keys.has(workout.routineKey)).toBe(true);
   });
 });

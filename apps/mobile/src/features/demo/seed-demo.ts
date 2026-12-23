@@ -1,7 +1,6 @@
 import { demoHistory } from "@griplog/core";
 import { eq } from "drizzle-orm";
 
-import { newId } from "@/db/ids";
 import { keyValue, profile } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { PROFILE_ID } from "@/features/profile/repository";
@@ -20,28 +19,18 @@ export function seedDemo(db: Db, now: Date = new Date(), weeks?: number): boolea
   const history = demoHistory(now, weeks);
   const timestamp = now.toISOString();
   db.transaction((tx) => {
-    const routineIds = new Map<string, string>();
+    // The ids come with the history and match the server's demo account, so a sync merges the two.
     history.routines.forEach((routine, position) => {
-      const id = newId();
-      routineIds.set(routine.key, id);
       writeRoutineRows(
         tx,
         {
-          id,
+          id: routine.id,
           name: routine.name,
           notes: routine.notes,
           exercises: routine.exercises.map((exercise) => ({
-            id: newId(),
-            exerciseId: exercise.exerciseId,
-            restSeconds: exercise.restSeconds,
+            ...exercise,
             notes: null,
-            supersetId: exercise.supersetId,
-            sets: exercise.sets.map((set) => ({
-              id: newId(),
-              weightKg: null,
-              distanceMeters: null,
-              ...set,
-            })),
+            sets: exercise.sets.map((set) => ({ ...set, weightKg: null, distanceMeters: null })),
           })),
         },
         { updatedAt: timestamp, deletedAt: null, position },
@@ -51,25 +40,19 @@ export function seedDemo(db: Db, now: Date = new Date(), weeks?: number): boolea
     const exerciseIds = new Set<string>();
     insertWorkoutRows(
       tx,
-      history.workouts.map((workout) => ({
-        id: newId(),
-        title: workout.title,
-        notes: workout.notes,
-        startedAt: workout.startedAt,
-        endedAt: workout.endedAt,
-        routineId: routineIds.get(workout.routineKey) ?? null,
-        source: "app",
-        exercises: workout.exercises.map((exercise) => {
-          exerciseIds.add(exercise.exerciseId);
-          return {
-            id: newId(),
-            exerciseId: exercise.exerciseId,
-            notes: exercise.notes,
-            supersetId: exercise.supersetId,
-            sets: exercise.sets.map((set) => ({ id: newId(), ...set })),
-          };
-        }),
-      })),
+      history.workouts.map((workout) => {
+        for (const exercise of workout.exercises) exerciseIds.add(exercise.exerciseId);
+        return {
+          id: workout.id,
+          title: workout.title,
+          notes: workout.notes,
+          startedAt: workout.startedAt,
+          endedAt: workout.endedAt,
+          routineId: workout.routineId,
+          source: "app" as const,
+          exercises: workout.exercises,
+        };
+      }),
     );
     rebuildRecords(tx, [...exerciseIds]);
 

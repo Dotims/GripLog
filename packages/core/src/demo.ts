@@ -6,6 +6,7 @@ import { addWeeks, startOfWeek } from "./stats";
 // with the progress, deloads, missed sessions and time off that real logs have.
 
 export type DemoSet = {
+  id: string;
   type: SetType;
   weightKg: number | null;
   reps: number | null;
@@ -15,14 +16,17 @@ export type DemoSet = {
 };
 
 export type DemoWorkout = {
-  /** The same for one calendar day on every run; turn it into an id of your own. */
+  /** Ids are the same on every run and every device, so two copies of the history merge. */
+  id: string;
+  /** Routine and calendar week, e.g. "upper-a-2973". */
   key: string;
   title: string;
   notes: string | null;
   startedAt: string;
   endedAt: string;
-  routineKey: string;
+  routineId: string;
   exercises: {
+    id: string;
     exerciseId: string;
     notes: string | null;
     supersetId: number | null;
@@ -31,14 +35,17 @@ export type DemoWorkout = {
 };
 
 export type DemoRoutine = {
+  id: string;
   key: string;
   name: string;
   notes: string | null;
   exercises: {
+    id: string;
     exerciseId: string;
     restSeconds: number;
     supersetId: number | null;
     sets: {
+      id: string;
       type: SetType;
       reps: number | null;
       repsMax: number | null;
@@ -362,6 +369,33 @@ const DELOAD_EVERY = 8;
 const DELOAD_PHASE = 3;
 
 /** Small seeded generator (mulberry32), so the same day always gets the same history. */
+/** A UUID that follows from its parts: the phone and the server give one session one id. */
+export function demoId(...parts: (string | number)[]): string {
+  const text = ["griplog-demo", ...parts].join("/");
+  // cyrb128: four 32-bit words, mixed well enough that a few thousand names never collide.
+  let h1 = 1779033703;
+  let h2 = 3144134277;
+  let h3 = 1013904242;
+  let h4 = 2773480762;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ code, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ code, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ code, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ code, 2716044179);
+  }
+  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  h1 ^= h2 ^ h3 ^ h4;
+  const hex = [h1, h2 ^ h1, h3 ^ h1, h4 ^ h1]
+    .map((word) => (word >>> 0).toString(16).padStart(8, "0"))
+    .join("");
+  // Shaped as a version 4 UUID, which is what the sync contract accepts.
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
+
 function random(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -379,7 +413,10 @@ function level(lift: Lift, progress: number): number {
   return lift.start + lift.gain * curve;
 }
 
-const set = (type: SetType, values: Partial<DemoSet>): DemoSet => ({
+/** A set before it knows which workout it belongs to. */
+type PlainSet = Omit<DemoSet, "id">;
+
+const set = (type: SetType, values: Partial<PlainSet>): PlainSet => ({
   type,
   weightKg: null,
   reps: null,
@@ -389,7 +426,7 @@ const set = (type: SetType, values: Partial<DemoSet>): DemoSet => ({
   ...values,
 });
 
-function setsFor(lift: Lift, capacity: number, deload: boolean, rand: () => number): DemoSet[] {
+function setsFor(lift: Lift, capacity: number, deload: boolean, rand: () => number): PlainSet[] {
   const count = deload ? Math.max(2, lift.sets - 1) : lift.sets;
   const fatigue = 0.35 + rand() * 0.6;
 
@@ -414,7 +451,7 @@ function setsFor(lift: Lift, capacity: number, deload: boolean, rand: () => numb
     Math.floor(capacity / (1 + (min + max) / 60) / increment) * increment,
   );
   const first = Math.min(max + 1, Math.max(min - 1, Math.round(30 * (capacity / weightKg - 1))));
-  const sets: DemoSet[] = [];
+  const sets: PlainSet[] = [];
   for (let i = 0; i < (lift.warmups ?? 0); i++) {
     const share = lift.warmups === 1 ? 0.6 : 0.5 + i * 0.25;
     sets.push(
@@ -441,11 +478,14 @@ function setsFor(lift: Lift, capacity: number, deload: boolean, rand: () => numb
 }
 
 function routineOf(day: Day): DemoRoutine {
+  const id = demoId("routine", day.key);
   return {
+    id,
     key: day.key,
     name: day.name,
     notes: null,
-    exercises: day.lifts.map((lift) => ({
+    exercises: day.lifts.map((lift, at) => ({
+      id: demoId(id, at),
       exerciseId: lift.exerciseId,
       restSeconds: lift.restSeconds,
       supersetId: lift.superset ?? null,
@@ -462,7 +502,7 @@ function routineOf(day: Day): DemoRoutine {
           repsMax: lift.measure ? null : lift.reps[1],
           durationSeconds: lift.measure === "duration" ? lift.start : null,
         })),
-      ],
+      ].map((set, setAt) => ({ id: demoId(id, at, setAt), ...set })),
     })),
   };
 }
@@ -499,14 +539,20 @@ export function demoHistory(
       const startOffset = Math.round((rand() - 0.5) * 50);
       const pace = 0.9 + rand() * 0.25;
       const note = rand() < 0.1 ? NOTES[Math.floor(rand() * NOTES.length)]! : null;
-      const exercises = day.lifts.map((lift) => {
+      const key = `${day.key}-${calendarWeek}`;
+      const id = demoId("workout", key);
+      const exercises = day.lifts.map((lift, at) => {
         const progress = (week + day.weekday / 7) / weeks;
         const capacity = level(lift, progress) * form * comeback * (deload ? 0.9 : 1);
         return {
+          id: demoId(id, at),
           exerciseId: lift.exerciseId,
           notes: null,
           supersetId: lift.superset ?? null,
-          sets: setsFor(lift, capacity, deload, rand),
+          sets: setsFor(lift, capacity, deload, rand).map((set, setAt) => ({
+            id: demoId(id, at, setAt),
+            ...set,
+          })),
         };
       });
       if (TIME_OFF.has(ago) || (skipped && !recent)) continue;
@@ -523,12 +569,13 @@ export function demoHistory(
       if (endedAt.getTime() > now.getTime()) continue;
 
       workouts.push({
-        key: `${day.key}-${calendarWeek}`,
+        id,
+        key,
         title: day.name,
         notes: note,
         startedAt: startedAt.toISOString(),
         endedAt: endedAt.toISOString(),
-        routineKey: day.key,
+        routineId: demoId("routine", day.key),
         exercises,
       });
     }
