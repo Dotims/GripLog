@@ -1,6 +1,7 @@
 import { StyleSheet } from "react-native";
 
 import { Colors, Radii } from "@/constants/theme";
+import { toggled } from "@/lib/a11y";
 
 import { AppText } from "./AppText";
 import { PressableScale } from "./PressableScale";
@@ -17,7 +18,7 @@ export function Chip({ label, selected, onPress }: ChipProps) {
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      {...toggled(selected)}
       hitSlop={{ top: 6, bottom: 6 }}
       scaleTo={0.94}
       style={[styles.chip, selected && styles.selected]}

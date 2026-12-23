@@ -20,4 +20,5 @@ export { DurationInput } from "./DurationInput";
 export { NumberInput } from "./NumberInput";
 export { RepRangeInput, parseRepRange, type RepRange } from "./RepRangeInput";
 export { OptionsSheet, type SheetOption } from "./OptionsSheet";
+export { Picture } from "./Picture";
 export { PressableScale } from "./PressableScale";

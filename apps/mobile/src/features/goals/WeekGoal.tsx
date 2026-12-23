@@ -54,7 +54,8 @@ export function WeekGoal({ goal, onPress }: { goal: WeeklyGoal; onPress?: () => 
         </AppText>
       </View>
 
-      <View style={styles.days}>
+      {/* Seven letters and dots say less than "2 of 4 workouts" above them. */}
+      <View style={styles.days} aria-hidden>
         {DAYS.map((_, index) => (
           <DayDot key={index} index={index} trained={goal.days[index] ?? false} today={today} />
         ))}
@@ -80,7 +81,6 @@ export function WeekGoal({ goal, onPress }: { goal: WeeklyGoal; onPress?: () => 
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Weekly goal"
       style={({ pressed }) => [styles.block, pressed && styles.pressed]}
     >
       {body}

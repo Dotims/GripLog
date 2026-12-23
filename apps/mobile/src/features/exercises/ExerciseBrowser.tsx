@@ -62,6 +62,7 @@ export function ExerciseBrowser({
               keyboardAppearance="dark"
               style={styles.searchInput}
               autoCorrect={false}
+              accessibilityLabel="Search exercises"
               testID="exercise-search"
             />
             {query ? (

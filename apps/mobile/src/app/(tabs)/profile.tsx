@@ -134,7 +134,12 @@ export default function ProfileScreen() {
             <Pressable
               onPress={changeAvatar}
               accessibilityRole="button"
-              accessibilityLabel="Change profile photo"
+              // Without a photo the initials are on the button, so they are in its name too.
+              accessibilityLabel={
+                profile?.avatarUri
+                  ? "Change profile photo"
+                  : `${initials(firstName, lastName)}, change profile photo`
+              }
               style={styles.avatarRing}
             >
               <Avatar

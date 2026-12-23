@@ -68,7 +68,6 @@ export function LiftGoal({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Goal: ${target} ${unit} ${goal.name}. Now ${current}, ${percent} percent. ${forecastLine(goal)}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       {body}

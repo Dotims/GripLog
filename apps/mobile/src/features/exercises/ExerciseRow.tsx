@@ -25,10 +25,7 @@ export function ExerciseRow({ exercise, onPress, selected, uses }: ExerciseRowPr
     <Pressable
       onPress={onPress}
       accessibilityRole={selected === undefined ? "button" : "checkbox"}
-      accessibilityState={selected === undefined ? undefined : { checked: selected }}
-      accessibilityLabel={[name, meta, uses ? `logged ${uses} times` : null]
-        .filter(Boolean)
-        .join(", ")}
+      aria-checked={selected}
       testID={`exercise-${exercise.id}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >

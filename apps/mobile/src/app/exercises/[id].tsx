@@ -202,7 +202,6 @@ export default function ExerciseDetailScreen() {
                   <Pressable
                     onPress={() => router.push(`/workouts/${session.workoutId}`)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${session.workoutTitle}, ${formatRelativeDay(session.startedAt)}`}
                     style={({ pressed }) => [styles.sessionHeader, pressed && styles.pressed]}
                   >
                     <AppText variant="bold" numberOfLines={1} style={styles.flex}>

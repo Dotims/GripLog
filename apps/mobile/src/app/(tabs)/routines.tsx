@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Play, Plus, Upload } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import {
   Appear,
@@ -72,19 +72,20 @@ export default function WorkoutTab() {
         ) : (
           routines.map((routine, index) => (
             <Appear key={routine.id} index={index}>
-              <Card
-                onPress={() => router.push(`/routines/${routine.id}`)}
-                accessibilityLabel={routine.name}
-                style={styles.routine}
-              >
-                <View style={styles.routineText}>
+              <Card style={styles.routine}>
+                {/* Beside the Start button, not around it: no button inside a button. */}
+                <Pressable
+                  onPress={() => router.push(`/routines/${routine.id}`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.routineText, pressed && styles.pressed]}
+                >
                   <AppText variant="heading" numberOfLines={1}>
                     {routine.name}
                   </AppText>
                   <AppText variant="label" color={Colors.muted} numberOfLines={2}>
                     {routine.exercises.map((e) => e.exercise.name).join(", ") || "No exercises yet"}
                   </AppText>
-                </View>
+                </Pressable>
                 {/* Grey, not red: the one red button of this screen is the start at the top. */}
                 <Button
                   label="Start"
@@ -93,6 +94,7 @@ export default function WorkoutTab() {
                   variant="secondary"
                   onPress={() => startRoutine(routine.id)}
                   disabled={routine.exercises.length === 0}
+                  style={styles.start}
                 />
               </Card>
             </Appear>
@@ -120,11 +122,18 @@ const styles = StyleSheet.create({
   routine: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.md,
-    padding: Spacing.lg,
   },
+  // The padding of the card is part of what you can press.
   routineText: {
     flex: 1,
     gap: 4,
+    padding: Spacing.lg,
+    paddingRight: Spacing.md,
+  },
+  start: {
+    marginRight: Spacing.lg,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });

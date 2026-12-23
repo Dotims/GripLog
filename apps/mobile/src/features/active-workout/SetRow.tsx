@@ -42,6 +42,14 @@ function hintFor(column: SetColumn, set: DraftSet, previous: PreviousSet | undef
   return column.kind === "duration" ? formatClock(value) : String(value);
 }
 
+/** What the button shows comes first in its name, so asking for it by voice finds it. */
+function previousLabel(previousText: string, rpe: number | null): string {
+  const shown = [previousText === "-" ? null : previousText, rpe === null ? null : `RPE ${rpe}`]
+    .filter(Boolean)
+    .join(" ");
+  return shown ? `${shown}, use previous values` : "No previous values";
+}
+
 export function SetRow({
   exerciseId,
   setId,
@@ -104,6 +112,8 @@ export function SetRow({
     toggle(exerciseId, setId);
   };
 
+  const previousText = formatPrevious(previous, trackingType, unit);
+
   return (
     <>
       <SwipeToDelete onDelete={() => removeSet(exerciseId, setId)} accessibilityLabel="Delete set">
@@ -117,10 +127,11 @@ export function SetRow({
           <Pressable
             onPress={fillFromPrevious}
             style={styles.previous}
-            accessibilityLabel="Use previous values"
+            accessibilityRole="button"
+            accessibilityLabel={previousLabel(previousText, set.rpe)}
           >
             <AppText variant="mono" color={Colors.muted} numberOfLines={1}>
-              {formatPrevious(previous, trackingType, unit)}
+              {previousText}
             </AppText>
             {set.rpe !== null ? (
               <AppText variant="caption" color={Colors.muted}>
@@ -157,7 +168,7 @@ export function SetRow({
           <Pressable
             onPress={onCheck}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: set.completed }}
+            aria-checked={set.completed}
             accessibilityLabel="Complete set"
             testID={`complete-${setId}`}
             hitSlop={{ top: 5, bottom: 5, left: 4, right: 8 }}
