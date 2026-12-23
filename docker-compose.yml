@@ -1,4 +1,5 @@
-# Local Postgres for the API. Start with: docker compose up -d
+# Postgres for development:       docker compose up -d postgres
+# The API too, built from here:    docker compose up --build   (API on :3000)
 services:
   postgres:
     image: postgres:17-alpine
@@ -17,6 +18,23 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://griplog:griplog@postgres:5432/griplog
+      # Fine on your own machine; a deployment sets its own.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-only-secret-change-me-0123456789}
+      BETTER_AUTH_URL: http://localhost:3000
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3001
+      PORT: 8080
+    ports:
+      - "127.0.0.1:3000:8080"
 
 volumes:
   postgres-data:
