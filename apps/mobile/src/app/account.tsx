@@ -18,6 +18,8 @@ import { useDatabase } from "@/db/DatabaseProvider";
 import { useLiveQuery } from "@/db/use-live-query";
 import { syncOutbox } from "@/db/schema";
 import { useSession } from "@/features/account/SessionProvider";
+import { DemoAccountCard } from "@/features/demo/DemoAccountCard";
+import { IS_DEMO_BUILD } from "@/features/demo/seed-demo";
 import { blockedChanges, pendingChangeCount } from "@/features/sync/outbox";
 import { runSync, useSyncState } from "@/features/sync/sync-state";
 import { readableError } from "@/lib/api";
@@ -57,6 +59,7 @@ function SignInForm() {
 
   return (
     <>
+      {IS_DEMO_BUILD ? <DemoAccountCard /> : null}
       <Card style={styles.card}>
         <AppText variant="heading">Your data stays on this phone</AppText>
         <AppText color={Colors.muted}>

@@ -1,4 +1,25 @@
-import { readableError } from "./api";
+import { readableError, resolveApiUrl } from "./api";
+
+describe("resolveApiUrl", () => {
+  it("uses the configured address, without a trailing slash", () => {
+    expect(resolveApiUrl("https://api.example.com/", undefined)).toBe("https://api.example.com");
+    expect(resolveApiUrl("http://10.0.2.2:3000", "https://griplog.example")).toBe(
+      "http://10.0.2.2:3000",
+    );
+  });
+
+  it("reads a path as the site the page came from", () => {
+    expect(resolveApiUrl("/", "https://griplog.example")).toBe("https://griplog.example");
+    expect(resolveApiUrl("/backend/", "https://griplog.example")).toBe(
+      "https://griplog.example/backend",
+    );
+  });
+
+  it("falls back to a local server when nothing is configured", () => {
+    expect(resolveApiUrl(undefined, undefined)).toBe("http://localhost:3000");
+    expect(resolveApiUrl("  ", "https://griplog.example")).toBe("http://localhost:3000");
+  });
+});
 
 describe("readableError", () => {
   it("hides raw network failures behind one message", () => {

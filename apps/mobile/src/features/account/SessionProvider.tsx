@@ -11,13 +11,15 @@ type Session = {
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
   signUp: (name: string, email: string, password: string) => Promise<string | null>;
+  /** Opens the shared, read-only demo account. Only a server set up for the demo has one. */
+  signInDemo: () => Promise<string | null>;
   signOut: () => Promise<void>;
 };
 
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const { data, isPending } = authClient.useSession();
+  const { data, isPending, refetch } = authClient.useSession();
 
   const value: Session = {
     user: data?.user ? { id: data.user.id, name: data.user.name, email: data.user.email } : null,
@@ -30,6 +32,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     signUp: async (name, email, password) => {
       const { error } = await authClient.signUp.email({ name, email, password });
       return error ? readableError(error.message, "Could not create the account") : null;
+    },
+    signInDemo: async () => {
+      // The empty object makes it a JSON request; the server takes no other kind.
+      const { error } = await authClient.$fetch("/sign-in/demo", { method: "POST", body: {} });
+      if (error) return readableError(error.message, "Could not open the demo account");
+      // The client refreshes the session after its own sign-in calls only.
+      await refetch();
+      return null;
     },
     signOut: async () => {
       await authClient.signOut();
