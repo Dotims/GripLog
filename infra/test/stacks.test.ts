@@ -237,6 +237,52 @@ describe("the CDN", () => {
   });
 });
 
+describe("the fault alarms", () => {
+  const alarms = (template: Template) =>
+    Object.values(template.findResources("AWS::CloudWatch::Alarm")).map(
+      (alarm) =>
+        alarm.Properties as { MetricName: string; Namespace: string; AlarmActions: unknown[] },
+    );
+
+  it("write to the given address about the servers, the gateway and the database", () => {
+    main.hasResourceProperties("AWS::SNS::Subscription", {
+      Protocol: "email",
+      Endpoint: "alerts@example.com",
+    });
+    expect(
+      alarms(main)
+        .map((alarm) => `${alarm.Namespace} ${alarm.MetricName}`)
+        .sort(),
+    ).toEqual([
+      "AWS/ApiGateway 5xx",
+      "AWS/Lambda Errors",
+      "AWS/Lambda Throttles",
+      "AWS/RDS DatabaseConnections",
+      "AWS/RDS FreeStorageSpace",
+    ]);
+    for (const alarm of alarms(main)) expect(alarm.AlarmActions).toHaveLength(1);
+  });
+
+  it("are left out, with their topic, when there is nobody to write to", () => {
+    const silent = synth().main;
+
+    silent.resourceCountIs("AWS::CloudWatch::Alarm", 0);
+    silent.resourceCountIs("AWS::SNS::Topic", 0);
+  });
+
+  it("skip the database when it is not part of the stack", () => {
+    const external = synth({ alertEmail: "alerts@example.com", externalDatabaseSecret: "db" }).main;
+
+    expect(alarms(external).some((alarm) => alarm.Namespace === "AWS/RDS")).toBe(false);
+  });
+
+  it("watch the dashboard too once it is deployed", () => {
+    const withWeb = synth({ alertEmail: "alerts@example.com", web: true }).main;
+
+    expect(alarms(withWeb).filter((alarm) => alarm.Namespace === "AWS/Lambda")).toHaveLength(4);
+  });
+});
+
 describe("the budget alarm", () => {
   it("watches spending before credits and writes to the given address", () => {
     main.hasResourceProperties("AWS::Budgets::Budget", {

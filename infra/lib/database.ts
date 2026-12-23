@@ -13,6 +13,7 @@ export class Database extends Construct {
   readonly clients: ec2.SecurityGroup;
   /** Connection string. The password inside is resolved by CloudFormation at deploy time. */
   readonly url: string;
+  readonly instance: rds.DatabaseInstance;
 
   constructor(scope: Construct, id: string, props: { availabilityZones: string[] }) {
     super(scope, id);
@@ -44,7 +45,7 @@ export class Database extends Construct {
       allowAllOutbound: false,
     });
 
-    const instance = new rds.DatabaseInstance(this, "Instance", {
+    const instance = (this.instance = new rds.DatabaseInstance(this, "Instance", {
       engine: rds.DatabaseInstanceEngine.postgres({ version: rds.PostgresEngineVersion.VER_17 }),
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MICRO),
       vpc: this.vpc,
@@ -60,7 +61,7 @@ export class Database extends Construct {
       autoMinorVersionUpgrade: true,
       // Deleting the stack leaves a final snapshot instead of taking the data with it.
       removalPolicy: RemovalPolicy.SNAPSHOT,
-    });
+    }));
     instance.connections.allowDefaultPortFrom(this.clients, "API to Postgres");
 
     // The API cannot reach Secrets Manager from an isolated subnet, so it gets the whole URL.

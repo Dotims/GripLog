@@ -9,6 +9,7 @@ import * as logs from "aws-cdk-lib/aws-logs";
 import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import type { Construct } from "constructs";
 
+import { Alarms } from "./alarms";
 import { Database } from "./database";
 import { API_PATHS, Edge, VIEWER_ADDRESS_HEADER } from "./edge";
 
@@ -26,7 +27,7 @@ export interface GripLogStackProps extends StackProps {
   repoRoot: string;
   /** Deploy the web dashboard. Without it the bare domain redirects to the phone app. */
   web: boolean;
-  /** Where the budget alarm writes. No alarm without it. */
+  /** Where the budget alarm and the fault alarms write. None of them without it. */
   alertEmail?: string;
   /** Monthly spend, before credits, that the alarm watches. */
   monthlyBudgetUsd?: number;
@@ -148,8 +149,9 @@ export class GripLogStack extends Stack {
     );
     stage.node.addDependency(...credentialRoutes);
 
-    if (props.web) {
-      const web = new lambda.DockerImageFunction(this, "Web", {
+    const web =
+      props.web &&
+      new lambda.DockerImageFunction(this, "Web", {
         description: "GripLog web dashboard: Next.js behind the Lambda Web Adapter",
         code: image("apps/web/Dockerfile", "api"),
         architecture: lambda.Architecture.X86_64,
@@ -163,6 +165,7 @@ export class GripLogStack extends Stack {
           AWS_LWA_ENABLE_COMPRESSION: "true",
         },
       });
+    if (web) {
       new apigwv2.HttpRoute(this, "WebRoute", {
         httpApi,
         routeKey: apigwv2.HttpRouteKey.DEFAULT,
@@ -171,6 +174,13 @@ export class GripLogStack extends Stack {
     }
 
     if (props.alertEmail) {
+      new Alarms(this, "Alarms", {
+        email: props.alertEmail,
+        servers: { API: api, ...(web && { dashboard: web }) },
+        httpApi,
+        database: database?.instance,
+      });
+
       const subscribers = [{ subscriptionType: "EMAIL", address: props.alertEmail }];
       const notify = (notificationType: "ACTUAL" | "FORECASTED", threshold: number) => ({
         notification: {
