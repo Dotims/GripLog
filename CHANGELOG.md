@@ -20,6 +20,7 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 - **Lighthouse budgets in CI** for the landing page, sign-in and a public profile.
 - **Storybook for the web components**, with a CI check that every story renders and passes axe.
 - **Decision records** in `docs/decisions/`.
+- **An accessibility walk in CI for the phone app**: axe checks 17 screens of the browser build against WCAG 2.2 levels A and AA. It runs on pull requests too.
 
 ### Changed
 
@@ -45,3 +46,4 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 ### Fixed
 
 - SQLite calls in the browser are limited by the clock instead of by a loop count, which gave up too early on a busy machine.
+- **What a screen reader gets from the phone app.** Ticked, selected, disabled and busy states now reach it in the browser, pictures that only repeat a name are skipped and text fields have labels. A routine row is no longer a button with a button inside, and buttons take their names from the text they show.
