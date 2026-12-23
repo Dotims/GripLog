@@ -16,6 +16,13 @@ describe("frameAddress", () => {
     );
   });
 
+  it("tells the frame page to isolate itself on a file host", () => {
+    const pages = { baseUrl: "/GripLog", demo: true, staticHost: true };
+    expect(frameAddress({ ...desktop, path: "/GripLog/" }, pages)).toBe(
+      "/GripLog/frame.html?path=%2FGripLog%2F&demo=1&isolate=1",
+    );
+  });
+
   it("works at the root of a site, as in development", () => {
     const atRoot = { ...desktop, path: "/" };
     expect(frameAddress(atRoot, { baseUrl: undefined, demo: false })).toBe("/frame.html?path=%2F");

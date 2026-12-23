@@ -1,6 +1,7 @@
 import { createContext, use, type ReactNode } from "react";
 
 import { readableError } from "@/lib/api";
+import { IS_STATIC_HOST } from "@/lib/static-host";
 
 import { authClient } from "./auth-client";
 
@@ -18,7 +19,24 @@ type Session = {
 
 const SessionContext = createContext<Session | null>(null);
 
+const NO_SERVER = "This copy of GripLog runs without a server";
+
+/** What a build without a server answers: nobody is signed in, and nothing is asked. */
+const SIGNED_OUT: Session = {
+  user: null,
+  isLoading: false,
+  signIn: async () => NO_SERVER,
+  signUp: async () => NO_SERVER,
+  signInDemo: async () => NO_SERVER,
+  signOut: async () => {},
+};
+
 export function SessionProvider({ children }: { children: ReactNode }) {
+  if (IS_STATIC_HOST) return <SessionContext value={SIGNED_OUT}>{children}</SessionContext>;
+  return <ServerSession>{children}</ServerSession>;
+}
+
+function ServerSession({ children }: { children: ReactNode }) {
   const { data, isPending, refetch } = authClient.useSession();
 
   const value: Session = {

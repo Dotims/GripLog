@@ -5,6 +5,7 @@ import { AppText } from "@/components/ui";
 import { Colors, Spacing } from "@/constants/theme";
 import { IS_DEMO_BUILD } from "@/features/demo/seed-demo";
 
+import { isolating } from "./browser-isolation";
 import { canRunDatabase } from "./browser-support";
 import { prepareDatabase } from "./prepare";
 import type { Db } from "./types";
@@ -62,7 +63,10 @@ function UnsupportedBrowser() {
 }
 
 export function DatabaseProvider({ children }: { children: ReactNode }) {
-  if (Platform.OS === "web" && !canRunDatabase()) return <UnsupportedBrowser />;
+  if (Platform.OS === "web" && !canRunDatabase()) {
+    // On a file host the page isolates itself and loads again: not a verdict on the browser yet.
+    return isolating() ? <Preparing /> : <UnsupportedBrowser />;
+  }
   return (
     <DatabaseErrorBoundary>
       <Suspense fallback={<Preparing />}>

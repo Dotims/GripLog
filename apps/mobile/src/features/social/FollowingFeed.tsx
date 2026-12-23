@@ -17,6 +17,7 @@ import { nameInitials } from "@/features/profile/avatar";
 import { usePreferences } from "@/features/profile/PreferencesProvider";
 import { WorkoutCard } from "@/features/workouts/WorkoutCard";
 import { readableError } from "@/lib/api";
+import { IS_STATIC_HOST } from "@/lib/static-host";
 
 import { useFeed, useToggleLike, type FeedWorkout } from "./api";
 
@@ -99,7 +100,13 @@ export function FollowingFeed({ header }: { header: ReactElement }) {
         />
       )}
       ListEmptyComponent={
-        !user ? (
+        IS_STATIC_HOST ? (
+          <EmptyState
+            icon={Users}
+            title="Friends need the server"
+            message="This copy runs in your browser alone. In the installed app, the workouts of people you follow show up here."
+          />
+        ) : !user ? (
           <EmptyState
             icon={Users}
             title="Sign in to see friends"

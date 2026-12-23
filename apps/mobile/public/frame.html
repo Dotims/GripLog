@@ -20,6 +20,30 @@
         // Not an address at all: the app's first page it is.
       }
       if (window.innerWidth < 700) location.replace(app);
+
+      // A plain file host sends no isolation headers, and the app in the frame is isolated only
+      // if this page is. A worker adds the headers, and the page loads once more, through it.
+      var waiting =
+        query.get("isolate") === "1" &&
+        !window.crossOriginIsolated &&
+        "serviceWorker" in navigator &&
+        !sessionStorage.getItem("griplog-frame-isolation");
+      if (waiting) {
+        sessionStorage.setItem("griplog-frame-isolation", "1");
+        var again = function () {
+          location.reload();
+        };
+        navigator.serviceWorker
+          .register(folder + "isolate.js")
+          .then(function () {
+            return navigator.serviceWorker.ready;
+          })
+          .then(function () {
+            if (navigator.serviceWorker.controller) again();
+            else navigator.serviceWorker.addEventListener("controllerchange", again);
+          })
+          .catch(again);
+      }
     </script>
     <style>
       :root {
@@ -142,7 +166,8 @@
       </div>
     </main>
     <script>
-      document.getElementById("app").src = app;
+      // Not while the page is about to load again: the app would start twice.
+      if (!waiting) document.getElementById("app").src = app;
       document.getElementById("demo").hidden = query.get("demo") !== "1";
     </script>
   </body>

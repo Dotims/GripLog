@@ -25,6 +25,7 @@ import { runSync, useSyncState } from "@/features/sync/sync-state";
 import { readableError } from "@/lib/api";
 import { formatTime } from "@/lib/dates";
 import { queryClient } from "@/lib/query-client";
+import { IS_STATIC_HOST } from "@/lib/static-host";
 
 const MODES = [
   { value: "signIn", label: "Sign in" },
@@ -35,8 +36,21 @@ export default function AccountScreen() {
   const { user } = useSession();
   return (
     <Screen scroll edges={[]}>
-      {user ? <SignedIn /> : <SignInForm />}
+      {user ? <SignedIn /> : IS_STATIC_HOST ? <NoServer /> : <SignInForm />}
     </Screen>
+  );
+}
+
+/** A build on a file host has no server, so there is nothing to sign in to. */
+function NoServer() {
+  return (
+    <Card style={styles.card}>
+      <AppText variant="heading">This copy runs without a server</AppText>
+      <AppText color={Colors.muted}>
+        Everything here is kept by SQLite inside this browser tab. Accounts, sync between devices
+        and the Friends feed need the GripLog server, which the installed app talks to.
+      </AppText>
+    </Card>
   );
 }
 
