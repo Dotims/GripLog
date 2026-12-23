@@ -77,8 +77,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The same file a developer runs: Postgres, the API and the dashboard from their Dockerfiles.
-      - name: Build and start the stack
-        run: docker compose up --build --detach --wait --wait-timeout 180
+      # The Lambda adapter's registry answers shared runners with 429 now and then: try three times.
+      - name: Build the images
+        run: |
+          for attempt in 1 2 3; do
+            docker compose build && exit 0
+            echo "::warning::The image build failed, attempt $attempt of 3"
+            sleep $((attempt * 30))
+          done
+          exit 1
+
+      - name: Start the stack
+        run: docker compose up --detach --wait --wait-timeout 180
 
       - name: Sign up and read through the running container
         run: |
