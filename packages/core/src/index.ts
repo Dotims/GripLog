@@ -6,6 +6,7 @@ export * from "./hevy";
 export * from "./ids";
 export * from "./one-rep-max";
 export * from "./progression";
+export * from "./public";
 export * from "./records";
 export * from "./sets";
 export * from "./stats";
