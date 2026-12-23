@@ -33,6 +33,26 @@ describe("viewer-address", () => {
   });
 });
 
+describe("site-host", () => {
+  const handler = load("site-host.js");
+
+  it("tells the dashboard the host the visitor asked for", () => {
+    const request = handler(event("/settings", { host: { value: "griplog.example" } })) as Request;
+
+    expect(request.headers["x-forwarded-host"]).toEqual({ value: "griplog.example" });
+  });
+
+  it("overwrites a host the caller made up", () => {
+    const forged = {
+      host: { value: "griplog.example" },
+      "x-forwarded-host": { value: "evil.example" },
+    };
+    const request = handler(event("/settings", forged)) as Request;
+
+    expect(request.headers["x-forwarded-host"]).toEqual({ value: "griplog.example" });
+  });
+});
+
 describe("app-single-page", () => {
   const handler = load("app-single-page.js");
   const uriFor = (uri: string) => (handler(event(uri)) as Request).uri;

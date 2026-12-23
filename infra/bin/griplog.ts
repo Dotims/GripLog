@@ -2,8 +2,7 @@
 // Options go in as context, e.g. -c alertEmail=you@example.com -c monthlyBudgetUsd=25
 // Others: web=false, databaseUrlSecret=<secret name>, maxApiInstances=5, repository=owner/name
 import { App, Tags } from "aws-cdk-lib";
-import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import { CiStack } from "../lib/ci-stack";
 import { APP_PREFIX } from "../lib/edge";
@@ -17,14 +16,12 @@ const env = {
   account: process.env.CDK_DEFAULT_ACCOUNT,
   region: context("region") ?? "eu-central-1",
 };
-// The dashboard is deployed as soon as the repository can build its image.
-const web = context("web") ?? String(existsSync(join(repoRoot, "apps/web/Dockerfile")));
 
 const main = new GripLogStack(app, "GripLog", {
   env,
   description: "GripLog hosted demo: API, database, web dashboard and the CDN in front",
   repoRoot,
-  web: web === "true",
+  web: context("web") !== "false",
   alertEmail: context("alertEmail"),
   monthlyBudgetUsd: Number(context("monthlyBudgetUsd") ?? 25),
   externalDatabaseSecret: context("databaseUrlSecret"),

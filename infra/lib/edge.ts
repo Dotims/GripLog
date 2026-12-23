@@ -120,9 +120,11 @@ export class Edge extends Construct {
     const web: cloudfront.BehaviorOptions = {
       ...dynamic,
       viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-      functionAssociations: props.web
-        ? undefined
-        : onViewerRequest(edgeFunction("ToApp", "to-app.js", "No web dashboard yet")),
+      functionAssociations: onViewerRequest(
+        props.web
+          ? edgeFunction("SiteHost", "site-host.js", "Tells the dashboard its public host")
+          : edgeFunction("ToApp", "to-app.js", "No web dashboard yet"),
+      ),
     };
 
     this.distribution = new cloudfront.Distribution(this, "Distribution", {

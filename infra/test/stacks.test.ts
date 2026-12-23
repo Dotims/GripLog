@@ -1,7 +1,6 @@
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { CiStack } from "../lib/ci-stack";
@@ -10,7 +9,6 @@ import { GripLogStack, type GripLogStackProps } from "../lib/griplog-stack";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
 const env = { account: "111111111111", region: "eu-central-1" };
-const hasWebImage = existsSync(join(repoRoot, "apps/web/Dockerfile"));
 
 function synth(options: Partial<GripLogStackProps> = {}) {
   // Without staging the images are fingerprinted in place instead of copied for every test.
@@ -224,11 +222,15 @@ describe("the CDN", () => {
     main.resourceCountIs("AWS::CloudFront::Function", 3);
   });
 
-  it.skipIf(!hasWebImage)("gives every other path to the dashboard once it is deployed", () => {
+  it("gives every other path to the dashboard once it is deployed", () => {
     const withWeb = synth({ web: true }).main;
     const edge = distribution(withWeb);
 
-    expect(edge.fallback.FunctionAssociations).toBeUndefined();
+    // One function still runs there: it tells the dashboard the host the visitor asked for.
+    expect(edge.fallback.FunctionAssociations).toHaveLength(1);
+    withWeb.hasResourceProperties("AWS::CloudFront::Function", {
+      FunctionConfig: Match.objectLike({ Comment: "Tells the dashboard its public host" }),
+    });
     expect(edge.fallback.CachePolicyId).toBe(NO_CACHE);
     expect(edge.behaviors.map((behavior) => behavior.PathPattern)).toContain("/_next/static/*");
     withWeb.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: "$default" });
