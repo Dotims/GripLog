@@ -7,6 +7,9 @@
 Offline-first workout tracker for iOS and Android, with a sync API, a social feed, a web dashboard and an MCP server for AI assistants.
 
 [![CI](https://github.com/Dotims/GripLog/actions/workflows/ci.yml/badge.svg)](https://github.com/Dotims/GripLog/actions/workflows/ci.yml)
+[![E2E](https://github.com/Dotims/GripLog/actions/workflows/e2e.yml/badge.svg)](https://github.com/Dotims/GripLog/actions/workflows/e2e.yml)
+[![Lighthouse](https://github.com/Dotims/GripLog/actions/workflows/lighthouse.yml/badge.svg)](https://github.com/Dotims/GripLog/actions/workflows/lighthouse.yml)
+[![Android build](https://github.com/Dotims/GripLog/actions/workflows/android.yml/badge.svg)](https://github.com/Dotims/GripLog/actions/workflows/android.yml)
 ![Expo SDK 57](https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo)
 ![React Native 0.86](https://img.shields.io/badge/React%20Native-0.86-61dafb?logo=react)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
@@ -123,7 +126,7 @@ The training rules (1RM estimates, progression, records, goals), the Hevy parser
 
 - Vitest covers the core rules, the Hevy importer, the API and the MCP server. The API tests run against a real Postgres (a service container in CI) and cover idempotency, last write wins, ownership, rollback and pagination.
 - Jest and React Native Testing Library cover the repositories (real migrations on sql.js), the Zustand stores, the sync engine and components.
-- Maestro flows in `apps/mobile/e2e` log a workout and create a routine.
+- Maestro flows in `apps/mobile/e2e` log a workout and create a routine. The Android workflow runs them on an emulator, against the APK it has just built.
 - The web app has component tests (Vitest, Testing Library) and a Playwright suite that runs the production build against a real API and database, with axe checks for WCAG 2.2 AA at desktop and phone widths.
 - The web components have Storybook stories with fixed data: the feed card, the sets table, the chart, the heat map, best lifts, and the loading, empty and error states. CI builds Storybook and opens every story in a browser, where it has to render without an error and pass the same axe rules.
 - A Lighthouse workflow loads the landing page, the sign-in page and a public profile of a seeded production build three times each, as a phone on slow 4G. It fails under 100 for accessibility or 75 for performance, on a largest paint after 2.5 s or a layout shift over 0.1. Measured on the GitHub runner on 23 December 2026: performance 99, 100 and 100, accessibility 100 on all three, largest paint within 0.92 s, no layout shift.
