@@ -48,6 +48,29 @@ export type ExerciseProgress = {
   suggestion: { kind: string; weightKg: number | null; reps: number | null; reason: string };
 };
 
+export type WeekTotals = { sessions: number; volumeKg: number; durationSeconds: number };
+
+export type BestLift = {
+  exerciseId: string;
+  name: string;
+  weightKg: number;
+  reps: number;
+  oneRepMaxKg: number;
+  achievedAt: string;
+  workoutId: string;
+};
+
+export type Overview = {
+  me: { readOnly: boolean; workoutCount: number };
+  overview: {
+    thisWeek: WeekTotals;
+    lastWeek: WeekTotals;
+    streakWeeks: number;
+    heatmap: { from: string; to: string; days: { date: string; workouts: number }[] };
+    bestLifts: BestLift[];
+  };
+};
+
 const CARD_FIELDS = `
   id title startedAt durationSeconds volumeKg setCount likeCount likedByMe
   user { id name isMe }
@@ -73,6 +96,25 @@ export const workoutQuery = (id: string) =>
         { id },
       ),
   });
+
+const WEEK_FIELDS = "sessions volumeKg durationSeconds";
+
+export const overviewQuery = queryOptions({
+  queryKey: ["overview"],
+  queryFn: () =>
+    graphql<Overview>(`
+      {
+        me { readOnly workoutCount }
+        overview {
+          thisWeek { ${WEEK_FIELDS} }
+          lastWeek { ${WEEK_FIELDS} }
+          streakWeeks
+          heatmap { from to days { date workouts } }
+          bestLifts { exerciseId name weightKg reps oneRepMaxKg achievedAt workoutId }
+        }
+      }
+    `),
+});
 
 export const myExercisesQuery = queryOptions({
   queryKey: ["my-exercises"],

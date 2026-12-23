@@ -23,11 +23,11 @@ export function WorkoutCard({ workout }: { workout: FeedWorkout }) {
           </p>
         </div>
       </div>
-      <h2 className="mt-4 text-xl font-bold tracking-tight">
+      <h3 className="mt-4 text-xl font-bold tracking-tight">
         <Link href={`/workouts/${workout.id}`} className="underline-offset-4 hover:underline">
           {workout.title}
         </Link>
-      </h2>
+      </h3>
       <Facts className="mt-1 text-sm" items={workoutFacts(workout)} />
       {workout.exercises.length > 0 ? (
         <ul className="mt-4 grid grid-cols-1 gap-2 border-t border-hairline pt-4">

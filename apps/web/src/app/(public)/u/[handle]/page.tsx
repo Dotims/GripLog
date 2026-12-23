@@ -1,19 +1,12 @@
-import { formatNumber } from "@griplog/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 
+import { BestLiftsTable } from "@/components/BestLifts";
 import { Facts } from "@/components/Facts";
 import { Heatmap } from "@/components/Heatmap";
 import { card, pageTitle, textLink } from "@/components/ui";
-import {
-  formatSet,
-  formatUtcDate,
-  formatUtcMonth,
-  formatVolume,
-  plural,
-  workoutFacts,
-} from "@/lib/format";
+import { formatUtcDate, formatUtcMonth, formatVolume, plural, workoutFacts } from "@/lib/format";
 import { BUILD_PLACEHOLDER, canonicalHandle, loadPublicProfile } from "@/lib/public-data";
 import { SITE_NAME } from "@/lib/site";
 
@@ -119,47 +112,12 @@ export default async function ProfilePage({ params }: PageProps<"/u/[handle]">) 
         {profile.bestLifts.length === 0 ? (
           <p className="mt-3 text-muted">No weighted lifts yet.</p>
         ) : (
-          <table className="mt-3 w-full border-collapse">
-            <caption className="sr-only">
-              Best set for each exercise, by estimated one-rep max
-            </caption>
-            <thead>
-              <tr className="text-sm text-muted">
-                <th scope="col" className="py-2 pr-4 text-left font-normal">
-                  Exercise
-                </th>
-                <th scope="col" className="py-2 pr-4 text-left font-normal">
-                  Best set
-                </th>
-                <th scope="col" className="py-2 text-left font-normal sm:pr-4">
-                  Est. 1RM
-                </th>
-                <th scope="col" className="hidden py-2 text-left font-normal sm:table-cell">
-                  Date
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {profile.bestLifts.map((lift) => (
-                <tr key={lift.exerciseId} className="border-t border-hairline">
-                  <th scope="row" className="py-2.5 pr-4 text-left font-semibold">
-                    {lift.name}
-                  </th>
-                  <td className="py-2.5 pr-4 whitespace-nowrap">
-                    <Link href={`/w/${lift.workoutId}`} prefetch={false} className={textLink}>
-                      {formatSet(lift)}
-                    </Link>
-                  </td>
-                  <td className="py-2.5 font-semibold whitespace-nowrap text-gold sm:pr-4">
-                    {formatNumber(lift.oneRepMaxKg)} kg
-                  </td>
-                  <td className="hidden py-2.5 whitespace-nowrap text-muted sm:table-cell">
-                    <time dateTime={lift.achievedAt}>{formatUtcDate(lift.achievedAt)}</time>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <BestLiftsTable
+            lifts={profile.bestLifts}
+            workoutHref={(id) => `/w/${id}`}
+            dates
+            prefetch={false}
+          />
         )}
       </section>
     </article>

@@ -65,6 +65,8 @@ test("the demo action opens the dashboard with the demo account's data", async (
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(demo.name).first()).toBeVisible();
   await expect(page.getByRole("article").first()).toBeVisible();
+  await expect(page.getByText(/^This is the shared demo account\./)).toBeVisible();
+  await expect(page.getByRole("table", { name: /^Best set for each exercise/ })).toBeVisible();
 
   // Signed in, the root is the dashboard, and that page is not isolated.
   const response = await page.reload();

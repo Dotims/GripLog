@@ -22,7 +22,7 @@ test("signing up, signing out and signing back in", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   await expect(page.getByText(person.name)).toBeVisible();
 
-  await page.getByRole("link", { name: "Feed" }).click();
+  await page.getByRole("link", { name: "Home" }).click();
   await expect(page.getByText("No workouts yet.")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -42,7 +42,28 @@ test("signing up, signing out and signing back in", async ({ page }) => {
   await page.getByRole("textbox", { name: "Password" }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Feed" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your training" })).toBeVisible();
+});
+
+test("the home page sums up the member's own training above the feed", async ({ member }) => {
+  await member.goto("/");
+
+  const week = member.getByRole("region", { name: "This week" });
+  await expect(week.getByText("Sessions")).toBeVisible();
+  await expect(week.getByText(/last week$/)).toHaveCount(3);
+  await expect(
+    week.getByText(/^in a row with a workout$|^a workout this week starts one$/),
+  ).toBeVisible();
+
+  // Three workouts on three different days, and the heavier of the two lifts first.
+  await expect(
+    member.getByRole("region", { name: "Training days" }).getByText(/^3 training days in the last/),
+  ).toBeVisible();
+  const lifts = member.getByRole("table", { name: /^Best set for each exercise/ });
+  await expect(lifts.getByRole("row")).toHaveCount(3);
+  await expect(lifts.getByRole("row").nth(1)).toContainText("Barbell Squat");
+  await expect(lifts.getByRole("row").nth(1)).toContainText("100 kg × 5");
+  await expect(member.getByText(/shared demo account/)).toHaveCount(0);
 });
 
 test("feed, like, workout detail and progress chart", async ({ member }) => {
@@ -52,7 +73,7 @@ test("feed, like, workout detail and progress chart", async ({ member }) => {
 
   // Newest first, with the one line of facts under the title.
   const latest = feed.getByRole("article").first();
-  await expect(latest.getByRole("heading", { level: 2 })).toHaveText("Leg day");
+  await expect(latest.getByRole("heading", { level: 3 })).toHaveText("Leg day");
   await expect(latest).toContainText("52m · 1 000 kg · 2 sets");
 
   const like = latest.getByRole("button", { name: /0 likes/ });
@@ -90,7 +111,7 @@ test("feed, like, workout detail and progress chart", async ({ member }) => {
   await expect(member.getByRole("heading", { level: 2, name: "Next session" })).toBeVisible();
 
   // The radio itself is visually hidden, so the click goes where a pointer would: its label.
-  await member.getByText("Volume", { exact: true }).click();
+  await member.getByRole("group", { name: "Metric" }).getByText("Volume", { exact: true }).click();
   await expect(member.getByRole("radio", { name: "Volume" })).toBeChecked();
   await expect(member.getByRole("img", { name: /^Volume over 2 sessions/ })).toBeVisible();
 
