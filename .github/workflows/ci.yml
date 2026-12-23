@@ -70,13 +70,13 @@ jobs:
           npm test
 
   container:
-    name: API image boots, in Docker and as a Lambda
+    name: Images boot, in Docker and as Lambdas
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The same file a developer runs: Postgres plus the API built from its Dockerfile.
+      # The same file a developer runs: Postgres, the API and the dashboard from their Dockerfiles.
       - name: Build and start the stack
         run: docker compose up --build --detach --wait --wait-timeout 180
 
@@ -92,14 +92,19 @@ jobs:
           test -n "$token"
           curl --fail --silent --show-error "$api/sync/pull" --header "Authorization: Bearer $token" \
             | jq --exit-status '.hasMore == false'
+          # The dashboard renders, and forwards API paths to the API over the compose network.
+          web=http://127.0.0.1:3001
+          curl --fail --silent --show-error --output /dev/null "$web/login"
+          curl --fail --silent --show-error "$web/sync/pull" --header "Authorization: Bearer $token" \
+            | jq --exit-status '.hasMore == false'
 
       # No AWS account needed: the Lambda runtime emulator, a read-only filesystem, gateway events.
-      - name: Run the same image the way AWS Lambda runs it
+      - name: Run the same images the way AWS Lambda runs them
         run: node infra/scripts/lambda-check.mjs
 
-      - name: Logs of the API, when something failed
+      - name: Logs of the servers, when something failed
         if: failure()
-        run: docker compose logs api
+        run: docker compose logs api web
 
   deploy:
     name: Deploy

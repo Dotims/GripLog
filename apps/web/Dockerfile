@@ -26,7 +26,10 @@ RUN npm run build --workspace @griplog/web
 
 # The standalone output has no native addons, so it moves from the Debian build stage to Alpine.
 FROM node:22-alpine AS run
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0
+# Unused outside AWS Lambda; there it turns Lambda events into HTTP requests for the server below.
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0 \
+    AWS_LWA_READINESS_CHECK_PATH=/login
 WORKDIR /app
 # The server never writes here, so the files stay root-owned and a read-only filesystem is fine.
 COPY --from=build /repo/apps/web/.next/standalone ./

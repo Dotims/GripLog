@@ -1,5 +1,5 @@
-# Postgres for development:       docker compose up -d postgres
-# The API too, built from here:    docker compose up --build   (API on :3000)
+# Postgres for development:        docker compose up -d postgres
+# Everything, built from here:      docker compose up --build   (API on :3000, dashboard on :3001)
 services:
   postgres:
     image: postgres:17-alpine
@@ -33,13 +33,34 @@ services:
       # Fine on your own machine; a deployment sets its own.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-only-secret-change-me-0123456789}
       BETTER_AUTH_URL: http://localhost:3000
-      CORS_ORIGINS: http://localhost:5173,http://localhost:3001
+      CORS_ORIGINS: http://localhost:3001
       PORT: 8080
     ports:
       - "127.0.0.1:3000:8080"
     # Healthy once migrations ran and the server answers, so `docker compose up --wait` means ready.
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  web:
+    image: griplog-web:local
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      # Read when the server starts: where the API is, and the address people open.
+      API_URL: http://api:8080
+      SITE_URL: http://localhost:3001
+    ports:
+      - "127.0.0.1:3001:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/login"]
       interval: 3s
       timeout: 3s
       retries: 20
