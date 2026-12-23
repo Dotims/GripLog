@@ -2,7 +2,7 @@ import { formatClock, setLabel, type TrackingType, type WeightUnit } from "@grip
 import * as Haptics from "expo-haptics";
 import { Check } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { Keyboard, Pressable, StyleSheet } from "react-native";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -104,6 +104,8 @@ export function SetRow({
 
   const onCheck = () => {
     if (!set.completed) {
+      // The rest timer slides in at the bottom, where the keyboard would hide it.
+      Keyboard.dismiss();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       playSound("tick");
       checkScale.set(

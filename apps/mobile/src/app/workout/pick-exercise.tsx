@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Plus, X } from "lucide-react-native";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button, IconButton, Screen, ScreenHeader } from "@/components/ui";
@@ -51,33 +51,44 @@ export default function PickExerciseScreen() {
 
   return (
     <Screen sheet>
-      <ExerciseBrowser
-        onSelect={toggle}
-        selectedIds={new Set(selected.map((e) => e.id))}
-        bottomInset={96}
-        header={
-          <ScreenHeader
-            eyebrow={target === "routine" ? "Routine" : "Workout"}
-            title="Add exercises"
-            right={<IconButton icon={X} label="Close" onPress={() => router.back()} />}
+      {/* Edge-to-edge Android does not shrink the window for the keyboard: it would cover the button. */}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "android" ? "padding" : undefined}
+      >
+        <View style={styles.flex}>
+          <ExerciseBrowser
+            onSelect={toggle}
+            selectedIds={new Set(selected.map((e) => e.id))}
+            bottomInset={96}
+            header={
+              <ScreenHeader
+                eyebrow={target === "routine" ? "Routine" : "Workout"}
+                title="Add exercises"
+                right={<IconButton icon={X} label="Close" onPress={() => router.back()} />}
+              />
+            }
           />
-        }
-      />
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <Button
-          label={selected.length === 0 ? "Select exercises" : `Add ${selected.length}`}
-          icon={Plus}
-          size="lg"
-          disabled={selected.length === 0}
-          onPress={add}
-          testID="confirm-exercises"
-        />
-      </View>
+          <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
+            <Button
+              label={selected.length === 0 ? "Select exercises" : `Add ${selected.length}`}
+              icon={Plus}
+              size="lg"
+              disabled={selected.length === 0}
+              onPress={add}
+              testID="confirm-exercises"
+            />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   footer: {
     position: "absolute",
     left: 0,
