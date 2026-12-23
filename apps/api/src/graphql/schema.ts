@@ -34,6 +34,7 @@ import {
   exercisesDone,
   type ExerciseSummary,
 } from "../training/history";
+import { trainingOverview, type TrainingOverview, type WeekTotals } from "../training/overview";
 import { builder } from "./builder";
 import { clientError } from "./errors";
 import type { Loaders } from "./loaders";
@@ -160,6 +161,10 @@ UserRef.implement({
     name: t.exposeString("name"),
     image: t.exposeString("image", { nullable: true }),
     isMe: t.boolean({ resolve: (u, _args, { viewer }) => u.id === viewer.id }),
+    /** True for the viewer when it is the shared demo account, which may look and like, nothing else. */
+    readOnly: t.boolean({
+      resolve: (u, _args, { viewer, readOnly }) => u.id === viewer.id && readOnly,
+    }),
     /** The name in /u/<handle>; of other people only once their profile is public. */
     handle: t.string({
       nullable: true,
@@ -247,6 +252,57 @@ const ExerciseProgressRef = builder.objectRef<ExerciseProgress>("ExerciseProgres
   }),
 });
 
+const WeekTotalsRef = builder.objectRef<WeekTotals>("WeekTotals").implement({
+  fields: (t) => ({
+    sessions: t.exposeInt("sessions"),
+    volumeKg: t.exposeFloat("volumeKg"),
+    durationSeconds: t.exposeInt("durationSeconds"),
+  }),
+});
+
+const TrainingDayRef = builder
+  .objectRef<TrainingOverview["heatmap"]["days"][number]>("TrainingDay")
+  .implement({
+    fields: (t) => ({
+      date: t.exposeString("date"),
+      workouts: t.exposeInt("workouts"),
+    }),
+  });
+
+const TrainingDaysRef = builder.objectRef<TrainingOverview["heatmap"]>("TrainingDays").implement({
+  description:
+    "Whole weeks, Monday first, ending with the current one. Days without a workout are left out.",
+  fields: (t) => ({
+    from: t.exposeString("from"),
+    to: t.exposeString("to"),
+    days: t.field({ type: [TrainingDayRef], resolve: (heatmap) => heatmap.days }),
+  }),
+});
+
+const BestLiftRef = builder.objectRef<TrainingOverview["bestLifts"][number]>("BestLift").implement({
+  description: "The set with the best estimated one-rep max of one exercise.",
+  fields: (t) => ({
+    exerciseId: t.exposeString("exerciseId"),
+    name: t.exposeString("name"),
+    weightKg: t.exposeFloat("weightKg"),
+    reps: t.exposeInt("reps"),
+    oneRepMaxKg: t.exposeFloat("oneRepMaxKg"),
+    achievedAt: t.field({ type: "DateTime", resolve: (lift) => lift.achievedAt }),
+    workoutId: t.exposeID("workoutId"),
+  }),
+});
+
+const TrainingOverviewRef = builder.objectRef<TrainingOverview>("TrainingOverview").implement({
+  fields: (t) => ({
+    thisWeek: t.field({ type: WeekTotalsRef, resolve: (overview) => overview.thisWeek }),
+    lastWeek: t.field({ type: WeekTotalsRef, resolve: (overview) => overview.lastWeek }),
+    /** Weeks in a row with a workout; the current week counts once it has one. */
+    streakWeeks: t.exposeInt("streakWeeks"),
+    heatmap: t.field({ type: TrainingDaysRef, resolve: (overview) => overview.heatmap }),
+    bestLifts: t.field({ type: [BestLiftRef], resolve: (overview) => overview.bestLifts }),
+  }),
+});
+
 builder.queryType({
   fields: (t) => ({
     workout: t.field({
@@ -290,6 +346,11 @@ builder.queryType({
     me: t.field({
       type: UserRef,
       resolve: (_root, _args, { loaders, viewer }) => loaders.user.load(viewer.id),
+    }),
+    /** The viewer's own training at a glance: two weeks compared, the streak, days and best lifts. */
+    overview: t.field({
+      type: TrainingOverviewRef,
+      resolve: (_root, _args, { db, viewer }) => trainingOverview(db, viewer.id),
     }),
     user: t.field({
       type: UserRef,
