@@ -1,6 +1,6 @@
 import { catalogueName } from "@griplog/catalogue";
 import type { SetLike } from "@griplog/core";
-import { and, asc, count, desc, eq, isNull, max } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, max } from "drizzle-orm";
 
 import type { Database } from "../db/client";
 import { customExercises, sets, workoutExercises, workouts } from "../db/schema";
@@ -32,6 +32,30 @@ export async function exerciseName(
     .from(customExercises)
     .where(and(eq(customExercises.userId, userId), eq(customExercises.id, exerciseId)));
   return custom?.name ?? "Exercise";
+}
+
+/** Names for many exercises at once: the catalogue first, then one query for the custom ones. */
+export async function exerciseNames(
+  db: Database,
+  userId: string,
+  exerciseIds: readonly string[],
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const unknown: string[] = [];
+  for (const id of new Set(exerciseIds)) {
+    const known = catalogueName(id);
+    if (known) names.set(id, known);
+    else unknown.push(id);
+  }
+  if (unknown.length > 0) {
+    const rows = await db
+      .select({ id: customExercises.id, name: customExercises.name })
+      .from(customExercises)
+      .where(and(eq(customExercises.userId, userId), inArray(customExercises.id, unknown)));
+    for (const row of rows) names.set(row.id, row.name);
+  }
+  for (const id of unknown) if (!names.has(id)) names.set(id, "Exercise");
+  return names;
 }
 
 /** Every exercise the user has logged, most recent first. */

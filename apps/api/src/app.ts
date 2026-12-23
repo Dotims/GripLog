@@ -17,6 +17,7 @@ import type { AppEnv } from "./http/types";
 import { createLoaders } from "./graphql/loaders";
 import { yoga } from "./graphql/yoga";
 import { requireUser } from "./http/require-user";
+import { publicRoutes } from "./public/routes";
 import { syncRoutes } from "./sync/routes";
 
 export type RateLimits = {
@@ -134,6 +135,7 @@ export function createApp({
     }),
   );
   app.route("/sync", syncRoutes);
+  app.route("/public", publicRoutes);
   app.use(
     "/graphql",
     bodyLimit({

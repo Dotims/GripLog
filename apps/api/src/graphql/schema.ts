@@ -2,6 +2,7 @@ import { catalogueName } from "@griplog/catalogue";
 import {
   bestOneRepMax,
   isWorkingSet,
+  publicProfileSettingsSchema,
   SET_TYPES,
   suggestNextSession,
   totalVolume,
@@ -159,6 +160,12 @@ UserRef.implement({
     name: t.exposeString("name"),
     image: t.exposeString("image", { nullable: true }),
     isMe: t.boolean({ resolve: (u, _args, { viewer }) => u.id === viewer.id }),
+    /** The name in /u/<handle>; of other people only once their profile is public. */
+    handle: t.string({
+      nullable: true,
+      resolve: (u, _args, { viewer }) => (u.isPublic || u.id === viewer.id ? u.handle : null),
+    }),
+    isPublic: t.exposeBoolean("isPublic"),
     followedByMe: t.boolean({
       resolve: (u, _args, { loaders }) => loaders.followedByViewer.load(u.id),
     }),
@@ -365,8 +372,41 @@ async function requireWorkout(db: Database, id: string): Promise<WorkoutRow> {
   return row;
 }
 
+/** Postgres unique_violation, wrapped by the driver or by Drizzle. */
+function isUniqueViolation(error: unknown): boolean {
+  const code = (value: unknown) =>
+    typeof value === "object" && value !== null && "code" in value ? value.code : undefined;
+  return code(error) === "23505" || (error instanceof Error && code(error.cause) === "23505");
+}
+
 builder.mutationType({
   fields: (t) => ({
+    /** Opt-in: a profile is private until its owner picks a handle and turns this on. */
+    updatePublicProfile: t.field({
+      type: UserRef,
+      args: { handle: t.arg.string(), isPublic: t.arg.boolean({ required: true }) },
+      resolve: async (_root, args, { db, viewer, loaders }) => {
+        const settings = publicProfileSettingsSchema.safeParse({
+          handle: args.handle ?? null,
+          isPublic: args.isPublic,
+        });
+        if (!settings.success)
+          throw clientError(settings.error.issues[0]?.message ?? "Invalid input", "BAD_USER_INPUT");
+        try {
+          const [row] = await db
+            .update(user)
+            .set({ ...settings.data, updatedAt: new Date() })
+            .where(eq(user.id, viewer.id))
+            .returning();
+          if (!row) throw clientError("User not found", "NOT_FOUND");
+          loaders.user.clear(viewer.id);
+          return row;
+        } catch (error) {
+          if (isUniqueViolation(error)) throw clientError("That handle is taken.", "CONFLICT");
+          throw error;
+        }
+      },
+    }),
     follow: t.field({
       type: UserRef,
       args: { userId: t.arg.id({ required: true }) },

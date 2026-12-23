@@ -22,6 +22,13 @@
       "when": 1794566682450,
       "tag": "0002_import_namespaces",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797992516156,
+      "tag": "0003_public_profiles",
+      "breakpoints": true
     }
   ]
 }

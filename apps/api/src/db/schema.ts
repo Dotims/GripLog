@@ -3,6 +3,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
@@ -17,15 +18,26 @@ import {
 
 // Better Auth tables (names and columns follow its Drizzle adapter)
 
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Not a Better Auth field: the name in /u/<handle>, written only by updatePublicProfile. */
+    handle: text("handle").unique(),
+    /** Opt-in: nothing of a user is readable without a session until this is true. */
+    isPublic: boolean("is_public").notNull().default(false),
+  },
+  (t) => [
+    check("user_handle_lowercase", sql`${t.handle} = lower(${t.handle})`),
+    check("user_public_needs_handle", sql`not ${t.isPublic} or ${t.handle} is not null`),
+  ],
+);
 
 export const session = pgTable(
   "session",
