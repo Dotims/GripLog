@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { BottomTabBar } from "expo-router/js-tabs";
 import { ClipboardList, Dumbbell, House, User } from "lucide-react-native";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import { TabIcon } from "@/components/ui";
 import { Colors, Fonts } from "@/constants/theme";
@@ -25,6 +25,8 @@ export default function TabsLayout() {
           borderTopColor: Colors.hairline,
           borderTopWidth: 1,
           paddingTop: 6,
+          // No home indicator inset in a browser: without a set height the labels are cut off.
+          ...(Platform.OS === "web" ? { height: 64, paddingBottom: 8 } : null),
         },
         tabBarLabelStyle: {
           fontFamily: Fonts.medium,

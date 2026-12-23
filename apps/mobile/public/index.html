@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="theme-color" content="#0A0A0B" />
+    <title>%WEB_TITLE%</title>
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        /* The bundle takes a moment to arrive: no white flash before the dark app. */
+        background: #0a0a0b;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      .boot {
+        margin: auto;
+        color: #9b9ba4;
+        font:
+          500 15px/1.4 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      .boot strong {
+        display: block;
+        color: #f5f5f7;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <!-- React replaces this with the app once the bundle has loaded. -->
+    <div id="root">
+      <p class="boot"><strong>GripLog</strong>Loading…</p>
+    </div>
+  </body>
+</html>

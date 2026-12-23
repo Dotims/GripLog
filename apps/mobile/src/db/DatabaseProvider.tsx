@@ -1,8 +1,9 @@
 import { Component, createContext, Suspense, use, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui";
 import { Colors, Spacing } from "@/constants/theme";
+import { IS_DEMO_BUILD } from "@/features/demo/seed-demo";
 
 import { prepareDatabase } from "./prepare";
 import type { Db } from "./types";
@@ -33,10 +34,23 @@ class DatabaseErrorBoundary extends Component<{ children: ReactNode }, { error: 
   }
 }
 
+/** Phones keep the splash screen up meanwhile; a browser has none, and a blank page reads as broken. */
+function Preparing() {
+  if (Platform.OS !== "web") return null;
+  return (
+    <View style={styles.preparing}>
+      <AppText variant="title">GripLog</AppText>
+      <AppText color={Colors.muted}>
+        {IS_DEMO_BUILD ? "Setting up a year of sample training…" : "Opening your training log…"}
+      </AppText>
+    </View>
+  );
+}
+
 export function DatabaseProvider({ children }: { children: ReactNode }) {
   return (
     <DatabaseErrorBoundary>
-      <Suspense fallback={null}>
+      <Suspense fallback={<Preparing />}>
         <ReadyDatabase>{children}</ReadyDatabase>
       </Suspense>
     </DatabaseErrorBoundary>
@@ -50,6 +64,13 @@ export function useDatabase(): Db {
 }
 
 const styles = StyleSheet.create({
+  preparing: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    backgroundColor: Colors.background,
+  },
   error: {
     flex: 1,
     justifyContent: "center",
