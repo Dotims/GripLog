@@ -8,9 +8,10 @@
     "synth": "cdk synth --quiet",
     "diff": "cdk diff",
     "deploy": "cdk deploy GripLog --require-approval never",
+    "deploy:all": "./scripts/deploy-all.sh",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint --config ../eslint.config.js ."
+    "lint": "eslint ."
   },
   "dependencies": {
     "aws-cdk-lib": "^2.279.0",

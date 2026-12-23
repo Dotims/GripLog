@@ -24,6 +24,7 @@ function synth(options: Partial<GripLogStackProps> = {}) {
     appPrefix: APP_PREFIX,
     distribution: main.edge.distribution,
     seedToken: main.seedToken,
+    mainStackName: main.stackName,
   });
   return { main: Template.fromStack(main), ci: Template.fromStack(ci) };
 }
@@ -255,33 +256,47 @@ describe("the budget alarm", () => {
   });
 });
 
+type Statement = { Action: string | string[]; Resource: unknown };
+/** What the role with this word in its description may do, as a sorted list of actions. */
+function allowed(template: Template, describedAs: string) {
+  const roles = template.findResources("AWS::IAM::Role");
+  const [roleId] = Object.keys(roles).filter((id) =>
+    String(roles[id]!.Properties.Description).includes(describedAs),
+  );
+  const policies = Object.values(template.findResources("AWS::IAM::Policy")).filter((policy) =>
+    JSON.stringify(policy.Properties.Roles).includes(roleId!),
+  );
+  const statements = policies.flatMap(
+    (policy) => policy.Properties.PolicyDocument.Statement as Statement[],
+  );
+  return { statements, actions: statements.flatMap((statement) => statement.Action).sort() };
+}
+const trusts = (subject: string) => ({
+  AssumeRolePolicyDocument: {
+    Statement: [
+      Match.objectLike({
+        Action: "sts:AssumeRoleWithWebIdentity",
+        Condition: {
+          StringEquals: {
+            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+            "token.actions.githubusercontent.com:sub": subject,
+          },
+        },
+      }),
+    ],
+  },
+});
+
 describe("the deploy role", () => {
   it("can be taken by one job of one repository only", () => {
     ci.hasResourceProperties("AWS::IAM::Role", {
-      AssumeRolePolicyDocument: {
-        Statement: [
-          Match.objectLike({
-            Action: "sts:AssumeRoleWithWebIdentity",
-            Condition: {
-              StringEquals: {
-                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                "token.actions.githubusercontent.com:sub":
-                  "repo:octo/griplog:environment:production",
-              },
-            },
-          }),
-        ],
-      },
+      Description: Match.stringLikeRegexp("deploy job"),
+      ...trusts("repo:octo/griplog:environment:production"),
     });
   });
 
   it("is allowed to deploy, publish the app's folder and read the seed token, nothing more", () => {
-    const [policy] = Object.values(ci.findResources("AWS::IAM::Policy"));
-    const actions = (policy!.Properties.PolicyDocument.Statement as { Action: string | string[] }[])
-      .flatMap((statement) => statement.Action)
-      .sort();
-
-    expect(actions).toEqual([
+    expect(allowed(ci, "deploy job").actions).toEqual([
       "cloudfront:CreateInvalidation",
       "s3:DeleteObject",
       "s3:GetObject",
@@ -292,5 +307,27 @@ describe("the deploy role", () => {
       "sts:AssumeRole",
     ]);
     ci.resourceCountIs("AWS::IAM::ManagedPolicy", 0);
+  });
+});
+
+describe("the role that refreshes the demo data", () => {
+  it("can be taken by jobs on the main branch only, so not by a pull request or a fork", () => {
+    ci.hasResourceProperties("AWS::IAM::Role", {
+      Description: Match.stringLikeRegexp("demo data"),
+      ...trusts("repo:octo/griplog:ref:refs/heads/main"),
+    });
+  });
+
+  it("finds the deployment and reads the seed token, and can change nothing", () => {
+    const { actions, statements } = allowed(ci, "demo data");
+
+    expect(actions).toEqual([
+      "cloudformation:DescribeStacks",
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:GetSecretValue",
+    ]);
+    // One stack and one secret, never "*".
+    expect(JSON.stringify(statements)).toContain(":stack/GripLog/*");
+    expect(statements.every((statement) => statement.Resource !== "*")).toBe(true);
   });
 });

@@ -17,9 +17,16 @@ export interface CiStackProps extends StackProps {
   appPrefix: string;
   distribution: cloudfront.IDistribution;
   seedToken: secretsmanager.ISecret;
+  /** Name of the stack whose outputs say where the deployment lives. */
+  mainStackName: string;
+  /** Branch whose scheduled jobs may refresh the demo data. */
+  branch?: string;
 }
 
-/** Lets one GitHub Actions job deploy, with short-lived credentials and no stored AWS keys. */
+/**
+ * Lets GitHub Actions deploy and refresh the demo data, with short-lived credentials and no
+ * stored AWS keys. Two roles: the daily refresh gets one that cannot change anything in AWS.
+ */
 export class CiStack extends Stack {
   constructor(scope: Construct, id: string, props: CiStackProps) {
     super(scope, id, props);
@@ -30,15 +37,19 @@ export class CiStack extends Stack {
       clientIds: ["sts.amazonaws.com"],
     });
 
+    // The subject names the repository and where the job runs; forks and pull requests differ.
+    const jobsOf = (subject: string) =>
+      new iam.WebIdentityPrincipal(github.oidcProviderArn, {
+        StringEquals: {
+          [`${GITHUB}:aud`]: "sts.amazonaws.com",
+          [`${GITHUB}:sub`]: `repo:${props.repository}:${subject}`,
+        },
+      });
+
     const deploy = new iam.Role(this, "Deploy", {
       description: "Taken by the deploy job of the GripLog repository on GitHub",
       maxSessionDuration: Duration.hours(1),
-      assumedBy: new iam.WebIdentityPrincipal(github.oidcProviderArn, {
-        StringEquals: {
-          [`${GITHUB}:aud`]: "sts.amazonaws.com",
-          [`${GITHUB}:sub`]: `repo:${props.repository}:environment:${props.environment}`,
-        },
-      }),
+      assumedBy: jobsOf(`environment:${props.environment}`),
     });
 
     // `cdk deploy` works through the roles `cdk bootstrap` made; this role may only step into them.
@@ -71,6 +82,31 @@ export class CiStack extends Stack {
     new CfnOutput(this, "DeployRoleArn", {
       value: deploy.roleArn,
       description: "Set as the repository variable AWS_DEPLOY_ROLE_ARN",
+    });
+
+    // The daily refresh of the demo data: finds the deployment, reads the token, changes nothing.
+    const seed = new iam.Role(this, "Seed", {
+      description: "Taken by the scheduled job that refreshes GripLog's demo data",
+      maxSessionDuration: Duration.hours(1),
+      assumedBy: jobsOf(`ref:refs/heads/${props.branch ?? "main"}`),
+    });
+    seed.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ["cloudformation:DescribeStacks"],
+        resources: [
+          this.formatArn({
+            service: "cloudformation",
+            resource: "stack",
+            resourceName: `${props.mainStackName}/*`,
+          }),
+        ],
+      }),
+    );
+    props.seedToken.grantRead(seed);
+
+    new CfnOutput(this, "SeedRoleArn", {
+      value: seed.roleArn,
+      description: "Set as the repository variable AWS_SEED_ROLE_ARN",
     });
   }
 }

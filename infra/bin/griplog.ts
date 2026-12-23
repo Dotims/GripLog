@@ -40,6 +40,7 @@ new CiStack(app, "GripLogCi", {
   appPrefix: APP_PREFIX,
   distribution: main.edge.distribution,
   seedToken: main.seedToken,
+  mainStackName: main.stackName,
 });
 
 Tags.of(app).add("project", "griplog");
