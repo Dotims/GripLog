@@ -1,14 +1,16 @@
 // Serves the browser build the way a plain file host would, and opens it in a real browser:
 // the app has to isolate itself, open its database and show the sample training, at phone and
 // desktop size. Usage: node scripts/static-demo-check.mjs <folder of the build> [/BasePath]
+// Given an address instead of a folder, it asks the published copy the same questions.
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
 
+const published = /^https?:/.test(process.argv[2] ?? "") ? new URL(process.argv[2]) : undefined;
 const root = path.resolve(process.argv[2] ?? "dist");
-const base = (process.argv[3] ?? "/GripLog").replace(/\/+$/, "");
+const base = (published?.pathname ?? process.argv[3] ?? "/GripLog").replace(/\/+$/, "");
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -40,8 +42,8 @@ const server = createServer((request, response) => {
   });
   createReadStream(served).pipe(response);
 });
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const origin = `http://127.0.0.1:${server.address().port}`;
+if (!published) await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const origin = published?.origin ?? `http://127.0.0.1:${server.address().port}`;
 
 const failures = [];
 function expect(what, passed, detail) {

@@ -4,6 +4,7 @@ name: Pages
 # A file host cannot send the two headers that isolate a page, so this build brings a service
 # worker that adds them. Before anything is published, a real browser opens the build from a
 # stand-in file host: it has to isolate itself, open SQLite and show the sample training.
+# After publishing, the same browser asks the live address the same questions.
 on:
   workflow_dispatch:
   push:
@@ -89,6 +90,49 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  ask:
+    name: Open the published copy
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: browser
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Download Chromium
+        if: steps.browser.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Install the system libraries Chromium needs
+        if: steps.browser.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      # The same questions as before publishing, now of the real host: its headers, its file
+      # types and its answer to an unknown path are not the stand-in's.
+      - name: Ask it what a visitor would
+        working-directory: apps/mobile
+        env:
+          URL: ${{ needs.deploy.outputs.url }}
+        run: node scripts/static-demo-check.mjs "$URL"
