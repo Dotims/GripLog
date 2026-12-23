@@ -1,54 +1,52 @@
-import { formatDuration, formatWeight } from "@griplog/core";
-import { Link } from "@tanstack/react-router";
+import Link from "next/link";
 
-import { formatDay } from "../lib/format";
-import type { FeedWorkout } from "../lib/queries";
+import { formatDay, plural, workoutFacts } from "@/lib/format";
+import type { FeedWorkout } from "@/lib/queries";
+
+import { Avatar } from "./Avatar";
+import { Facts } from "./Facts";
 import { LikeButton } from "./LikeButton";
+import { card } from "./ui";
+
+const VISIBLE_EXERCISES = 3;
 
 export function WorkoutCard({ workout }: { workout: FeedWorkout }) {
-  const hidden = workout.exercises.length - 3;
+  const hidden = workout.exercises.length - VISIBLE_EXERCISES;
   return (
-    <article className="card">
-      <div className="author">
-        <div className="avatar">{workout.user.name.charAt(0).toUpperCase()}</div>
-        <div>
-          <div style={{ fontWeight: 600 }}>{workout.user.isMe ? "You" : workout.user.name}</div>
-          <div className="meta">{formatDay(workout.startedAt)}</div>
+    <article className={card}>
+      <div className="flex items-center gap-3">
+        <Avatar name={workout.user.name} />
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{workout.user.isMe ? "You" : workout.user.name}</p>
+          <p className="text-sm text-muted">
+            <time dateTime={workout.startedAt}>{formatDay(workout.startedAt)}</time>
+          </p>
         </div>
       </div>
-      <Link to="/workouts/$id" params={{ id: workout.id }} style={{ textDecoration: "none" }}>
-        <h2 className="workout-title">{workout.title}</h2>
-      </Link>
-      <div className="stats">
-        <Stat label="Time" value={formatDuration(workout.durationSeconds)} />
-        <Stat label="Volume" value={formatWeight(workout.volumeKg)} />
-        <Stat label="Sets" value={String(workout.setCount)} />
-      </div>
-      <ul className="exercise-list">
-        {workout.exercises.slice(0, 3).map((e, i) => (
-          <li key={i}>
-            <span>{e.name}</span>
-            <span className="meta">
-              {e.sets.length} {e.sets.length === 1 ? "set" : "sets"}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {hidden > 0 ? (
-        <div className="meta" style={{ marginTop: 8 }}>
-          and {hidden} more {hidden === 1 ? "exercise" : "exercises"}
-        </div>
+      <h2 className="mt-4 text-xl font-bold tracking-tight">
+        <Link href={`/workouts/${workout.id}`} className="underline-offset-4 hover:underline">
+          {workout.title}
+        </Link>
+      </h2>
+      <Facts className="mt-1 text-sm" items={workoutFacts(workout)} />
+      {workout.exercises.length > 0 ? (
+        <ul className="mt-4 grid grid-cols-1 gap-2 border-t border-hairline pt-4">
+          {workout.exercises.slice(0, VISIBLE_EXERCISES).map((exercise, index) => (
+            <li key={index} className="flex justify-between gap-4">
+              <span className="truncate">{exercise.name}</span>
+              <span className="shrink-0 text-sm text-muted">
+                {plural(exercise.sets.length, "set")}
+              </span>
+            </li>
+          ))}
+        </ul>
       ) : null}
-      <LikeButton workout={workout} />
+      {hidden > 0 ? (
+        <p className="mt-2 text-sm text-muted">and {plural(hidden, "more exercise")}</p>
+      ) : null}
+      <div className="mt-4">
+        <LikeButton workout={workout} />
+      </div>
     </article>
-  );
-}
-
-export function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
-    </div>
   );
 }

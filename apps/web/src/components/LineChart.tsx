@@ -1,75 +1,107 @@
-import { scalePoints, toPath } from "../lib/chart";
+import { scalePoints, toPath } from "@/lib/chart";
 
 type LineChartProps = {
+  /** What is measured, e.g. "Estimated 1RM"; names the chart for assistive tech. */
+  title: string;
   values: number[];
   labels: string[];
   format: (value: number) => string;
-  height?: number;
 };
 
 const WIDTH = 640;
+const HEIGHT = 220;
 
-export function LineChart({ values, labels, format, height = 220 }: LineChartProps) {
-  if (values.length === 0) return <p className="meta">Nothing logged yet.</p>;
-  const points = scalePoints(values, WIDTH, height);
+const percent = (part: number, whole: number) => `${((part / whole) * 100).toFixed(2)}%`;
+
+export function LineChart({ title, values, labels, format }: LineChartProps) {
+  if (values.length === 0) return <p className="text-muted">Nothing logged for this metric yet.</p>;
+  const points = scalePoints(values, WIDTH, HEIGHT, 24);
   const last = points.at(-1)!;
-  const first = points[0]!;
+  const lastValue = format(values.at(-1)!);
+  const summary =
+    values.length === 1
+      ? `${title}: ${lastValue} on ${labels[0]}.`
+      : `${title} over ${values.length} sessions, from ${format(values[0]!)} on ${labels[0]} to ${lastValue} on ${labels.at(-1)}.`;
+  // The label sits on the side the line does not arrive from, so the two never cross.
+  const falling = points.length > 1 && points.at(-2)!.y < last.y;
+  const dot = { left: percent(last.x, WIDTH), top: percent(last.y, HEIGHT) };
+  const label = {
+    ...(points.length === 1 ? { left: dot.left } : { right: percent(WIDTH - last.x, WIDTH) }),
+    ...(falling ? { top: dot.top } : { bottom: percent(HEIGHT - last.y, HEIGHT) }),
+  };
 
   return (
-    <figure style={{ margin: 0 }}>
-      <svg viewBox={`0 0 ${WIDTH} ${height}`} width="100%" role="img" aria-label="Progress chart">
-        <defs>
-          <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ff4757" stopOpacity={0.28} />
-            <stop offset="1" stopColor="#ff4757" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map((f) => (
-          <line
-            key={f}
-            x1={0}
-            x2={WIDTH}
-            y1={height * f}
-            y2={height * f}
-            stroke="rgba(255,255,255,0.07)"
-          />
-        ))}
-        <path
-          d={`${toPath(points)} L${last.x},${height} L${first.x},${height} Z`}
-          fill="url(#area)"
-        />
-        <path
-          d={toPath(points)}
-          fill="none"
-          stroke="var(--accent)"
-          strokeWidth={2.5}
-          strokeLinejoin="round"
-        />
-        {points.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r={10} fill="transparent">
-            <title>{`${labels[i]}: ${format(values[i]!)}`}</title>
-          </circle>
-        ))}
-        <circle cx={last.x} cy={last.y} r={11} fill="var(--accent-soft)" />
-        <circle cx={last.x} cy={last.y} r={5.5} fill="var(--accent)" />
-        <text
-          x={last.x - 16}
-          y={last.y - 16}
-          textAnchor="end"
-          fill="var(--ink)"
-          fontWeight={700}
-          fontSize={15}
+    <figure>
+      {/* The drawing stretches with its box; the dot and the label keep their size, so they are HTML on top. */}
+      <div className="relative h-44 sm:h-56">
+        <svg
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={summary}
+          className="size-full"
         >
-          {format(values.at(-1)!)}
-        </text>
-      </svg>
-      <figcaption
-        className="meta"
-        style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}
-      >
+          {[0.25, 0.5, 0.75].map((fraction) => (
+            <line
+              key={fraction}
+              x1={0}
+              x2={WIDTH}
+              y1={HEIGHT * fraction}
+              y2={HEIGHT * fraction}
+              vectorEffect="non-scaling-stroke"
+              className="stroke-hairline"
+            />
+          ))}
+          <path
+            d={toPath(points)}
+            fill="none"
+            strokeWidth={2.5}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+            className="stroke-accent"
+          />
+          {points.map((point, index) => (
+            <circle key={index} cx={point.x} cy={point.y} r={10} fill="transparent">
+              <title>{`${labels[index]}: ${format(values[index]!)}`}</title>
+            </circle>
+          ))}
+        </svg>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent"
+          style={dot}
+        />
+        <span
+          aria-hidden="true"
+          data-testid="chart-latest"
+          className={`pointer-events-none absolute text-sm font-bold whitespace-nowrap ${points.length === 1 ? "-translate-x-1/2" : ""} ${falling ? "translate-y-2.5" : "-translate-y-2.5"}`}
+          style={label}
+        >
+          {lastValue}
+        </span>
+      </div>
+      <figcaption className="mt-2 flex justify-between text-sm text-muted">
         <span>{labels[0]}</span>
-        <span>{labels.at(-1)}</span>
+        {labels.length > 1 ? <span>{labels.at(-1)}</span> : null}
       </figcaption>
+      <table className="sr-only">
+        <caption>{title} by session</caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">{title}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {values.map((value, index) => (
+            <tr key={index}>
+              <td>{labels[index]}</td>
+              <td>{format(value)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </figure>
   );
 }

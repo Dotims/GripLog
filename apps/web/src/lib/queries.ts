@@ -15,20 +15,19 @@ export type FeedWorkout = {
   exercises: { name: string; sets: { id: string }[] }[];
 };
 
+export type WorkoutSet = {
+  id: string;
+  type: string;
+  weightKg: number | null;
+  reps: number | null;
+  rpe: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+};
+
 export type WorkoutDetail = Omit<FeedWorkout, "exercises"> & {
   notes: string | null;
-  exercises: {
-    id: string;
-    name: string;
-    exerciseId: string;
-    sets: {
-      id: string;
-      type: string;
-      weightKg: number | null;
-      reps: number | null;
-      rpe: number | null;
-    }[];
-  }[];
+  exercises: { id: string; name: string; exerciseId: string; sets: WorkoutSet[] }[];
 };
 
 export type ExerciseSummary = {
@@ -70,7 +69,7 @@ export const workoutQuery = (id: string) =>
     queryKey: ["workout", id],
     queryFn: () =>
       graphql<{ workout: WorkoutDetail | null }>(
-        `query Workout($id: ID!) { workout(id: $id) { ${CARD_FIELDS} notes exercises { id name exerciseId sets { id type weightKg reps rpe } } } }`,
+        `query Workout($id: ID!) { workout(id: $id) { ${CARD_FIELDS} notes exercises { id name exerciseId sets { id type weightKg reps rpe durationSeconds distanceMeters } } } }`,
         { id },
       ),
   });

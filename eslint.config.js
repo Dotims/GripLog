@@ -1,12 +1,25 @@
 // Shared lint rules for the TypeScript packages. The Expo app keeps its own config in apps/mobile.
 import js from "@eslint/js";
+import next from "@next/eslint-plugin-next";
+import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
+import path from "node:path";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["**/dist", "**/coverage", "**/drizzle", "**/cdk.out", "apps/mobile"]),
+  globalIgnores([
+    "**/dist",
+    "**/coverage",
+    "**/drizzle",
+    "**/cdk.out",
+    "**/.next",
+    "**/next-env.d.ts",
+    "**/playwright-report",
+    "**/test-results",
+    "apps/mobile",
+  ]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -26,7 +39,12 @@ export default defineConfig([
   },
   {
     files: ["apps/web/**/*.{ts,tsx}"],
-    plugins: { "react-hooks": reactHooks },
-    rules: reactHooks.configs.recommended.rules,
+    plugins: { "react-hooks": reactHooks, "@next/next": next, "jsx-a11y": jsxA11y },
+    settings: { next: { rootDir: path.join(import.meta.dirname, "apps/web") } },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      ...next.configs["core-web-vitals"].rules,
+      ...jsxA11y.flatConfigs.recommended.rules,
+    },
   },
 ]);

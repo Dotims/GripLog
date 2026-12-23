@@ -1,6 +1,4 @@
-import { createAuthClient } from "better-auth/react";
+import { createAuthClient } from "better-auth/client";
 
-/** Same origin: Vite proxies /api to the server in development, a reverse proxy does it in production. */
-export const authClient = createAuthClient({
-  baseURL: import.meta.env.VITE_API_URL || window.location.origin,
-});
+/** No base URL: the browser talks to its own origin and Next forwards /api/auth to the API. */
+export const authClient = createAuthClient();
