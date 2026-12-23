@@ -17,6 +17,8 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 
 /** Fine for a database on your own machine; a deployment has to bring its own. */
 const LOCAL_PASSWORD = "griplog-demo-2026";
+/** Every listed session of an athlete also happened in each of this many earlier weeks. */
+const HISTORY_WEEKS = 25;
 
 /** [exercise id, sets as "weight x reps"], a weight of 0 is bodyweight. */
 type Lift = [string, string[]];
@@ -112,14 +114,39 @@ function stableId(...parts: (string | number)[]): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-function toWorkout(athlete: Athlete, session: Session, index: number, now: Date): SyncWorkout {
+/** About 0.6 % lighter per week back, in plate steps, so the charts climb towards today. */
+function weightBack(weightKg: number, week: number): number {
+  if (week === 0) return weightKg;
+  return Math.max(2.5, Math.round((weightKg * (1 - 0.006 * week)) / 2.5) * 2.5);
+}
+
+/** A number from 0 to 255, the same on every run, for the small irregularities of a real log. */
+function chance(athlete: Athlete, index: number, week: number, what: string): number {
+  return parseInt(stableId(athlete.email, index, week, what).slice(0, 2), 16);
+}
+
+/** Roughly one past session in six was missed. */
+function missed(athlete: Athlete, index: number, week: number): boolean {
+  return week > 0 && chance(athlete, index, week, "missed") < 42;
+}
+
+function toWorkout(
+  athlete: Athlete,
+  session: Session,
+  index: number,
+  week: number,
+  now: Date,
+): SyncWorkout {
+  // Past sessions drift a day either way, so the calendar does not look ruled.
+  const drift = week === 0 ? 0 : (chance(athlete, index, week, "drift") % 3) - 1;
   const start = new Date(now);
-  start.setDate(start.getDate() - session.daysAgo);
+  start.setDate(start.getDate() - session.daysAgo - week * 7 + drift);
   start.setHours(session.hour, 10, 0, 0);
   // A session later today than now has not happened yet, so it moves a day back.
   if (start > now) start.setDate(start.getDate() - 1);
   const end = new Date(start.getTime() + session.minutes * 60_000);
-  const key = [athlete.email, index] as const;
+  // Week 0 keeps the ids it had before the history existed, so a re-run updates those rows.
+  const key = week === 0 ? [athlete.email, index] : [athlete.email, index, `week-${week}`];
 
   return {
     id: stableId(...key),
@@ -146,7 +173,7 @@ function toWorkout(athlete: Athlete, session: Session, index: number, now: Date)
             id: stableId(...key, position, setPosition),
             position: setPosition,
             type,
-            weightKg: weight || null,
+            weightKg: weight ? weightBack(weight, week) : null,
             reps: reps ?? null,
             repsMax: null,
             rpe: null,
@@ -294,10 +321,18 @@ async function push(login: Login, changes: SyncChange[]): Promise<void> {
   }
 }
 
-async function graphql(login: Login, query: string, variables: Record<string, unknown>) {
+async function graphql<Data = unknown>(
+  login: Login,
+  query: string,
+  variables: Record<string, unknown>,
+): Promise<Data> {
   const response = await send("/graphql", post({ query, variables }, login.headers));
-  const { errors } = (await response.json()) as { errors?: { message: string }[] };
-  if (errors?.length) throw new Error(`GraphQL: ${errors[0]!.message}`);
+  const { data, errors } = (await response.json()) as {
+    data?: Data;
+    errors?: { message: string }[];
+  };
+  if (errors?.length || !data) throw new Error(`GraphQL: ${errors?.[0]?.message ?? "no data"}`);
+  return data;
 }
 
 const publish = (login: Login, handle: string) =>
@@ -331,6 +366,32 @@ const like = (login: Login, workoutId: string, on = true) =>
     { workoutId },
   );
 
+/** The workouts in the account's feed that it has liked: what visitors left behind. */
+async function likedInFeed(login: Login): Promise<string[]> {
+  type Page = { feed: { nextCursor: string | null; items: { id: string; likedByMe: boolean }[] } };
+  const liked: string[] = [];
+  for (let after: string | null = null; ;) {
+    const { feed }: Page = await graphql<Page>(
+      login,
+      `
+        query ($after: String) {
+          feed(first: 50, after: $after) {
+            nextCursor
+            items {
+              id
+              likedByMe
+            }
+          }
+        }
+      `,
+      { after },
+    );
+    liked.push(...feed.items.filter((item) => item.likedByMe).map((item) => item.id));
+    if (!feed.nextCursor) return liked;
+    after = feed.nextCursor;
+  }
+}
+
 /** Every workout and routine the account has on the server, tombstones left out. */
 async function storedRows(login: Login) {
   const workouts: SyncWorkout[] = [];
@@ -349,11 +410,7 @@ async function storedRows(login: Login) {
 }
 
 /** The shared account: a year of generated training, replaced whole so visitors' traces go. */
-async function seedDemoAccount(
-  login: Login,
-  now: Date,
-  athletes: { login: Login; workoutIds: string[] }[],
-) {
+async function seedDemoAccount(login: Login, now: Date, athletes: Login[]) {
   const stamp = now.toISOString();
   const history = demoHistory(now);
   const change = (...key: (string | number)[]) => stableId("demo", "change", ...key, stamp);
@@ -428,14 +485,19 @@ async function seedDemoAccount(
 
   const latest = workouts.slice(-3).map((workout) => workout.id);
   for (const [index, athlete] of athletes.entries()) {
-    await follow(login, athlete.login.id);
-    await follow(athlete.login, login.id);
+    await follow(login, athlete.id);
+    await follow(athlete, login.id);
     // Three, two and one like on the newest sessions, so the counts differ.
-    for (const workoutId of latest.slice(index)) await like(athlete.login, workoutId);
-    // Whatever visitors liked through the shared account is cleared.
-    for (const workoutId of athlete.workoutIds) await like(login, workoutId, false);
+    for (const workoutId of latest.slice(index)) await like(athlete, workoutId);
   }
-  return { workouts: workouts.length, removed: staleWorkouts.length + staleRoutines.length };
+  // Whatever visitors liked through the shared account is cleared.
+  const visitorLikes = await likedInFeed(login);
+  for (const workoutId of visitorLikes) await like(login, workoutId, false);
+  return {
+    workouts: workouts.length,
+    removed: staleWorkouts.length + staleRoutines.length,
+    likesCleared: visitorLikes.length,
+  };
 }
 
 const now = new Date();
@@ -443,30 +505,39 @@ const now = new Date();
 try {
   // First, so a wrong token or an unguarded server stops the run before it creates anyone.
   const demoLogin = await signInDemo();
-  const athletes: { login: Login; workoutIds: string[] }[] = [];
+  const athletes: Login[] = [];
   for (const athlete of ATHLETES) {
     const login = await signIn(athlete);
-    const workouts = athlete.sessions.map((s, i) => toWorkout(athlete, s, i, now));
+    // Half a year: this week's sessions repeat in the weeks before, lighter and less regular.
+    const workouts: SyncWorkout[] = [];
+    for (let week = 0; week <= HISTORY_WEEKS; week += 1) {
+      athlete.sessions.forEach((session, index) => {
+        if (!missed(athlete, index, week)) {
+          workouts.push(toWorkout(athlete, session, index, week, now));
+        }
+      });
+    }
     await push(
       login,
-      workouts.map((data, i) => ({
-        changeId: stableId(athlete.email, i, now.toISOString()),
+      workouts.map((data) => ({
+        changeId: stableId(athlete.email, data.id, now.toISOString()),
         entity: "workout",
         data,
       })),
     );
     // Demo athletes opt in to a public page, so /u/<handle> has something to show.
     await publish(login, athlete.handle);
-    athletes.push({ login, workoutIds: workouts.map((workout) => workout.id) });
+    athletes.push(login);
     console.log(`${athlete.name}: ${workouts.length} workouts, public at /u/${athlete.handle}`);
   }
   for (const a of athletes) {
-    for (const b of athletes) if (a !== b) await follow(a.login, b.login.id);
+    for (const b of athletes) if (a !== b) await follow(a, b.id);
   }
 
   const demo = await seedDemoAccount(demoLogin, now, athletes);
   console.log(
-    `${DEMO.name} (${DEMO.email}): ${demo.workouts} workouts, ${demo.removed} removed, public at /u/${DEMO.handle}`,
+    `${DEMO.name} (${DEMO.email}): ${demo.workouts} workouts, ${demo.removed} removed, ` +
+      `${demo.likesCleared} likes cleared, public at /u/${DEMO.handle}`,
   );
 
   if (local && followerEmail) {
@@ -478,9 +549,7 @@ try {
     if (!follower) throw new Error(`No account for ${followerEmail}`);
     await local.db
       .insert(follows)
-      .values(
-        athletes.map((athlete) => ({ followerId: follower.id, followeeId: athlete.login.id })),
-      )
+      .values(athletes.map((athlete) => ({ followerId: follower.id, followeeId: athlete.id })))
       .onConflictDoNothing();
     console.log(`${followerEmail} now follows the athletes`);
   }
