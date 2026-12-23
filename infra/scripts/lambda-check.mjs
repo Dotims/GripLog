@@ -193,6 +193,7 @@ try {
     {
       API_URL: process.env.LAMBDA_CHECK_API_URL ?? "http://api:8080",
       SITE_URL: "https://demo.example",
+      PHONE_APP_PATH: "/app/",
       AWS_LWA_ENABLE_COMPRESSION: "true",
     },
     ["node", "apps/web/server.js"],
@@ -204,6 +205,17 @@ try {
     "web: the cold start ends in a rendered page",
     login.status === 200 && login.text.includes("Sign in"),
     login,
+  );
+
+  // Signed out, the root is rewritten to the landing page inside the server, whatever host it is called by.
+  const landing = await invoke(WEB, "GET", "/");
+  expect(
+    "web: the root is the landing page, isolated for the phone app in its frame",
+    landing.status === 200 &&
+      landing.text.includes("Open the dashboard demo") &&
+      landing.headers["cross-origin-opener-policy"] === "same-origin" &&
+      landing.headers["cross-origin-embedder-policy"] === "credentialless",
+    { status: landing.status, headers: landing.headers, text: landing.text.slice(0, 200) },
   );
 
   const missing = await invoke(WEB, "GET", "/u/nobody-by-this-name");
