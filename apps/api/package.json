@@ -16,23 +16,23 @@
     "lint": "eslint ."
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.5",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   },
   "dependencies": {
-    "@better-auth/expo": "^1.7.12",
+    "@better-auth/expo": "^1.7.31",
     "@escape.tech/graphql-armor-cost-limit": "^2.4.4",
     "@escape.tech/graphql-armor-max-aliases": "^2.6.3",
     "@escape.tech/graphql-armor-max-depth": "^2.4.3",
     "@escape.tech/graphql-armor-max-tokens": "^2.5.2",
     "@griplog/catalogue": "*",
     "@griplog/core": "*",
-    "@hono/node-server": "^2.1.5",
+    "@hono/node-server": "^2.1.13",
     "@hono/zod-validator": "^0.9.1",
-    "@pothos/core": "^4.15.1",
+    "@pothos/core": "^4.18.1",
     "better-auth": "^1.7.12",
     "dataloader": "^2.2.3",
     "drizzle-orm": "^0.45.4",
