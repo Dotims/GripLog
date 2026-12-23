@@ -87,7 +87,7 @@ function PhotoMosaic({
   );
 }
 
-/** A grid of days, one column per week, newest on the right: brighter means trained. */
+/** A grid of days, one column per week, newest on the right: lighter means trained. */
 function TrainingMap({
   startedAt,
   top,
@@ -181,16 +181,17 @@ const styles = StyleSheet.create({
     gap: GAP,
   },
   cell: {
-    borderRadius: 5,
-    backgroundColor: "#1F1F24",
+    borderRadius: 4,
+    backgroundColor: "#17171A",
   },
   cellFuture: {
     backgroundColor: "transparent",
   },
+  // Greys: this is a year of history, not the thing happening now.
   cellOne: {
-    backgroundColor: "rgba(255, 71, 87, 0.55)",
+    backgroundColor: "#45454D",
   },
   cellMany: {
-    backgroundColor: Colors.accent,
+    backgroundColor: "#8E8E97",
   },
 });

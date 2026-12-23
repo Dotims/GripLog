@@ -1,4 +1,13 @@
-import { totalVolume, workingSetCount, type SetLike, type TrackingType } from "@griplog/core";
+import {
+  formatDuration,
+  formatNumber,
+  toDisplayWeight,
+  totalVolume,
+  workingSetCount,
+  type SetLike,
+  type TrackingType,
+  type WeightUnit,
+} from "@griplog/core";
 
 import { durationSeconds } from "@/lib/dates";
 
@@ -35,4 +44,13 @@ export function summariseWorkout(workout: SummarisableWorkout): WorkoutSummary {
       trackingType: e.exercise.trackingType,
     })),
   };
+}
+
+/** One line for lists: "1h 07m · 15 010 kg · 19 sets". */
+export function summaryLine(summary: WorkoutSummary, unit: WeightUnit): string {
+  return [
+    formatDuration(summary.durationSeconds),
+    `${formatNumber(toDisplayWeight(summary.volumeKg, unit), 0)} ${unit}`,
+    `${summary.sets} ${summary.sets === 1 ? "set" : "sets"}`,
+  ].join(" · ");
 }

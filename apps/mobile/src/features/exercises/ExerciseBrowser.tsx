@@ -8,7 +8,7 @@ import { Colors, Fonts, Radii, Spacing } from "@/constants/theme";
 import { COMMON_EXERCISE_IDS } from "@/features/import/hevy-exercise-map";
 
 import { animationUrl, MUSCLE_GROUPS } from "./catalogue";
-import { ExerciseCard } from "./ExerciseCard";
+import { ExerciseRow } from "./ExerciseRow";
 import { filterExercises, libraryExercises, sortByUsage } from "./filter";
 import { useExercises, useExerciseUsage } from "./hooks";
 import type { ExerciseListItem } from "./repository";
@@ -57,7 +57,7 @@ export function ExerciseBrowser({
               value={query}
               onChangeText={setQuery}
               placeholder={`Search ${exercises.length} exercises`}
-              placeholderTextColor={Colors.faint}
+              placeholderTextColor={Colors.muted}
               selectionColor={Colors.accent}
               keyboardAppearance="dark"
               style={styles.searchInput}
@@ -65,7 +65,12 @@ export function ExerciseBrowser({
               testID="exercise-search"
             />
             {query ? (
-              <Pressable onPress={() => setQuery("")} accessibilityLabel="Clear search" hitSlop={8}>
+              <Pressable
+                onPress={() => setQuery("")}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                hitSlop={14}
+              >
                 <X color={Colors.muted} size={18} strokeWidth={2} />
               </Pressable>
             ) : null}
@@ -73,33 +78,28 @@ export function ExerciseBrowser({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
             contentContainerStyle={styles.chips}
             keyboardShouldPersistTaps="handled"
           >
-            <Chip
-              label="All"
-              selected={muscle === null}
-              tone="light"
-              onPress={() => setMuscle(null)}
-            />
+            <Chip label="All" selected={muscle === null} onPress={() => setMuscle(null)} />
             {MUSCLE_GROUPS.map((group) => (
               <Chip
                 key={group}
                 label={group}
                 selected={muscle === group}
-                tone="light"
                 onPress={() => setMuscle(muscle === group ? null : group)}
               />
             ))}
           </ScrollView>
-          <AppText variant="caption" color={Colors.faint}>
+          <AppText variant="label" color={Colors.muted}>
             {visible.length} {visible.length === 1 ? "exercise" : "exercises"}
           </AppText>
         </View>
       }
       renderItem={({ item, index }) => (
         <Appear index={index}>
-          <ExerciseCard
+          <ExerciseRow
             exercise={item}
             onPress={() => onSelect(item)}
             selected={selectedIds?.has(item.id)}
@@ -108,7 +108,7 @@ export function ExerciseBrowser({
         </Appear>
       )}
       ListEmptyComponent={
-        <AppText color={Colors.muted} align="center" style={styles.empty}>
+        <AppText color={Colors.muted} style={styles.empty}>
           Nothing matches. Try fewer words or another muscle.
         </AppText>
       }
@@ -118,18 +118,18 @@ export function ExerciseBrowser({
 
 const styles = StyleSheet.create({
   content: {
-    padding: Spacing.lg,
-    gap: 8,
+    paddingHorizontal: Spacing.gutter,
+    paddingTop: Spacing.lg,
   },
   header: {
     gap: Spacing.md,
-    marginBottom: 4,
+    paddingBottom: Spacing.xs,
   },
   search: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    height: 46,
+    minHeight: 46,
     paddingHorizontal: 14,
     backgroundColor: Colors.surfaceRaised,
     borderRadius: Radii.md,
@@ -137,14 +137,19 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    height: "100%",
+    alignSelf: "stretch",
+    paddingVertical: 0,
     color: Colors.text,
     fontFamily: Fonts.regular,
     fontSize: 16,
   },
+  // The filters scroll off the right edge of the screen, not off the margin.
+  chipScroll: {
+    marginRight: -Spacing.gutter,
+  },
   chips: {
     gap: 6,
-    paddingRight: Spacing.lg,
+    paddingRight: Spacing.gutter,
   },
   empty: {
     paddingVertical: Spacing.xl,

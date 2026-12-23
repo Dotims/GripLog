@@ -17,7 +17,7 @@ export function TextField({ label, style, ...props }: TextFieldProps) {
         </AppText>
       ) : null}
       <TextInput
-        placeholderTextColor={Colors.faint}
+        placeholderTextColor={Colors.muted}
         selectionColor={Colors.accent}
         keyboardAppearance="dark"
         {...props}

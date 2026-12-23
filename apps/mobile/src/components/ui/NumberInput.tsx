@@ -45,7 +45,7 @@ export function NumberInput({
       accessibilityLabel={accessibilityLabel}
       value={text}
       placeholder={placeholder}
-      placeholderTextColor={Colors.faint}
+      placeholderTextColor={Colors.muted}
       selectionColor={Colors.accent}
       keyboardAppearance="dark"
       keyboardType={decimals ? "decimal-pad" : "number-pad"}
@@ -75,12 +75,12 @@ export function NumberInput({
 export const fieldStyles = StyleSheet.create({
   input: {
     minWidth: 56,
-    height: 38,
+    height: 40,
     paddingHorizontal: 6,
     paddingVertical: 0,
     borderRadius: Radii.sm,
     borderCurve: "continuous",
-    backgroundColor: Colors.surfaceAlt,
+    backgroundColor: Colors.surfaceRaised,
     color: Colors.text,
     fontFamily: Fonts.semibold,
     fontSize: 16,

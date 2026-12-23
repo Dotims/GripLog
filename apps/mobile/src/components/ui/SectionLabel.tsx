@@ -6,7 +6,7 @@ import { AppText } from "./AppText";
 export function SectionLabel({ children, right }: { children: string; right?: ReactNode }) {
   return (
     <View style={styles.row}>
-      <AppText variant="heading" style={styles.label}>
+      <AppText variant="heading" accessibilityRole="header" style={styles.label}>
         {children}
       </AppText>
       {right}
@@ -19,7 +19,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginTop: 8,
   },
   label: {
     flex: 1,

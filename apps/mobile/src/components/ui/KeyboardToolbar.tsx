@@ -20,9 +20,7 @@ export function KeyboardToolbar() {
           hitSlop={10}
           style={({ pressed }) => [styles.done, pressed && { opacity: 0.6 }]}
         >
-          <AppText variant="bold" color={Colors.accent}>
-            Done
-          </AppText>
+          <AppText variant="bold">Done</AppText>
         </Pressable>
       </View>
     </InputAccessoryView>

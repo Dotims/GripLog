@@ -5,9 +5,11 @@ import { useLiveQuery } from "@/db/use-live-query";
 import {
   exerciseHistoryQuery,
   exerciseQuery,
+  exerciseTrendQuery,
   exerciseUsageQuery,
   listExercisesQuery,
 } from "./repository";
+import { exerciseTrends, TREND_SESSIONS } from "./trends";
 
 export function useExercises() {
   const db = useDatabase();
@@ -29,6 +31,15 @@ export function useExerciseUsage() {
           .map((row) => [row.exerciseId, row.uses]),
       ),
     [workoutExercises, workouts],
+  );
+}
+
+/** Per exercise, the numbers of its small trend chart. Empty for exercises done fewer than twice. */
+export function useExerciseTrends() {
+  const db = useDatabase();
+  return useLiveQuery(
+    () => exerciseTrends(exerciseTrendQuery(db, TREND_SESSIONS).all()),
+    [sets, workouts],
   );
 }
 

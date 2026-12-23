@@ -18,9 +18,7 @@ export function Avatar({
       {uri ? (
         <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
-        <AppText color={Colors.accent} style={{ fontFamily: Fonts.bold, fontSize: size * 0.36 }}>
-          {initials}
-        </AppText>
+        <AppText style={{ fontFamily: Fonts.bold, fontSize: size * 0.36 }}>{initials}</AppText>
       )}
     </View>
   );
@@ -31,7 +29,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    backgroundColor: Colors.accentSoft,
+    backgroundColor: Colors.surfaceAlt,
     borderRadius: Radii.pill,
   },
 });

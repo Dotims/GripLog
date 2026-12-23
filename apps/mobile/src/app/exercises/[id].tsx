@@ -1,5 +1,5 @@
 import {
-  formatDuration,
+  formatClock,
   formatNumber,
   RECORD_KINDS,
   setLabel,
@@ -9,13 +9,13 @@ import {
   type RecordKind,
 } from "@griplog/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { Sparkles, Trophy } from "lucide-react-native";
+import { ChevronRight, Trophy } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { LineChart } from "@/components/charts/LineChart";
-import { AppText, Card, Chip, Screen, SectionLabel, SegmentedControl } from "@/components/ui";
-import { Colors, Radii, Spacing, tabular } from "@/constants/theme";
+import { AppText, Screen, SectionLabel, SegmentedControl } from "@/components/ui";
+import { Colors, Spacing, tabular } from "@/constants/theme";
 import { animationUrl } from "@/features/exercises/catalogue";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 import { useExercise, useExerciseHistory, useExerciseRecords } from "@/features/exercises/hooks";
@@ -83,36 +83,43 @@ export default function ExerciseDetailScreen() {
     exercise.trackingType === "weight_reps"
       ? `${formatNumber(toDisplayWeight(value, unit))} ${unit}`
       : timed
-        ? formatDuration(value)
+        ? formatClock(value)
         : `${value} reps`;
   const suggestion =
     exercise.trackingType === "weight_reps"
       ? suggestNextSession(toProgressionSessions(sessions))
       : null;
 
+  const facts = [
+    ...exercise.primaryMuscles,
+    exercise.equipment,
+    exercise.isCustom ? "custom" : null,
+  ].filter(Boolean);
+
   return (
-    <Screen scroll edges={[]}>
+    <Screen scroll edges={[]} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ headerTitle: "" }} />
 
-      <Card style={styles.imageCard}>
+      {/* No picture, no panel: an empty light block on top of the screen says nothing. */}
+      {animationUrl(exercise.id) ? (
         <ExerciseImage
           exerciseId={exercise.id}
           trackingType={exercise.trackingType}
           name={exercise.name}
           animated
-          style={styles.image}
+          variant="hero"
         />
-      </Card>
+      ) : null}
 
       <View style={styles.titleBlock}>
-        <AppText variant="display">{exercise.name}</AppText>
-        <View style={styles.chips}>
-          {exercise.primaryMuscles.map((muscle) => (
-            <Chip key={muscle} label={muscle} selected tone="accent" />
-          ))}
-          {exercise.equipment ? <Chip label={exercise.equipment} /> : null}
-          {exercise.isCustom ? <Chip label="custom" selected tone="gold" /> : null}
-        </View>
+        <AppText variant="display" accessibilityRole="header">
+          {exercise.name}
+        </AppText>
+        {facts.length > 0 ? (
+          <AppText color={Colors.muted} style={styles.capitalize}>
+            {facts.join(" · ")}
+          </AppText>
+        ) : null}
       </View>
 
       <SegmentedControl options={TABS} value={tab} onChange={setTab} />
@@ -120,43 +127,53 @@ export default function ExerciseDetailScreen() {
       {tab === "summary" ? (
         <>
           {suggestion && suggestion.kind !== "no_data" ? (
-            <Card tone="raised" style={styles.coach}>
-              <View style={styles.coachHeader}>
-                <Sparkles color={Colors.accent} size={16} strokeWidth={2.2} />
-                <AppText variant="caption" color={Colors.accent}>
-                  Next session
+            <View style={styles.section}>
+              <SectionLabel>Next session</SectionLabel>
+              <View>
+                <AppText variant="title">
+                  {formatNumber(toDisplayWeight(suggestion.weightKg ?? 0, unit))} {unit} ×{" "}
+                  {suggestion.reps}
                 </AppText>
+                <AppText color={Colors.muted}>{suggestion.reason}</AppText>
               </View>
-              <AppText variant="display">
-                {formatNumber(toDisplayWeight(suggestion.weightKg ?? 0, unit))} {unit} ×{" "}
-                {suggestion.reps}
-              </AppText>
-              <AppText color={Colors.muted}>{suggestion.reason}</AppText>
-            </Card>
+            </View>
           ) : null}
 
-          <SectionLabel>Personal records</SectionLabel>
-          <View style={styles.recordGrid}>
-            {RECORD_KINDS.filter((kind) => bestByKind.has(kind)).map((kind) => (
-              <Card key={kind} style={styles.recordCard}>
-                <Trophy color={Colors.gold} size={18} strokeWidth={2.2} />
-                <AppText variant="label" color={Colors.muted}>
-                  {recordLabel(kind)}
+          {/* Records are kept for sets with reps; a timed exercise never has any. */}
+          {bestByKind.size > 0 || !timed ? (
+            <View style={styles.section}>
+              <SectionLabel
+                right={
+                  bestByKind.size > 0 ? (
+                    <Trophy color={Colors.gold} size={16} strokeWidth={2.2} />
+                  ) : null
+                }
+              >
+                Personal records
+              </SectionLabel>
+              {bestByKind.size === 0 ? (
+                <AppText color={Colors.muted}>
+                  Log this exercise once and its records show up here.
                 </AppText>
-                <AppText variant="heading" style={tabular} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatRecordValue(kind, bestByKind.get(kind) ?? 0, unit)}
-                </AppText>
-              </Card>
-            ))}
-            {bestByKind.size === 0 ? (
-              <AppText color={Colors.muted}>
-                Log this exercise once and its records show up here.
-              </AppText>
-            ) : null}
-          </View>
+              ) : (
+                <View>
+                  {RECORD_KINDS.filter((kind) => bestByKind.has(kind)).map((kind, index) => (
+                    <View key={kind} style={[styles.record, index > 0 && styles.divider]}>
+                      <AppText color={Colors.muted} style={styles.flex}>
+                        {recordLabel(kind)}
+                      </AppText>
+                      <AppText variant="bold" style={tabular}>
+                        {formatRecordValue(kind, bestByKind.get(kind) ?? 0, unit)}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+          ) : null}
 
           {chartPoints.length > 1 ? (
-            <>
+            <View style={styles.section}>
               <SectionLabel>
                 {exercise.trackingType === "weight_reps"
                   ? "Estimated 1RM"
@@ -164,10 +181,8 @@ export default function ExerciseDetailScreen() {
                     ? "Longest set"
                     : "Most reps"}
               </SectionLabel>
-              <Card style={styles.chart}>
-                <LineChart points={chartPoints} formatValue={formatScore} />
-              </Card>
-            </>
+              <LineChart points={chartPoints} formatValue={formatScore} />
+            </View>
           ) : null}
         </>
       ) : null}
@@ -176,31 +191,47 @@ export default function ExerciseDetailScreen() {
         sessions.length === 0 ? (
           <AppText color={Colors.muted}>No sets logged yet.</AppText>
         ) : (
-          sessions.map((session) => (
-            <Card key={session.workoutId} style={styles.session}>
-              <Pressable onPress={() => router.push(`/workouts/${session.workoutId}`)}>
-                <AppText variant="bold">{session.workoutTitle}</AppText>
-                <AppText variant="label" color={Colors.muted}>
-                  {formatRelativeDay(session.startedAt)}
-                </AppText>
-              </Pressable>
-              {session.sets.map((set, index) => (
-                <View key={set.setId} style={styles.historySet}>
-                  <AppText variant="label" color={Colors.muted} style={styles.setIndex}>
-                    {setLabel(set.type, setNumbers(session.sets)[index] ?? 0)}
-                  </AppText>
-                  <AppText variant="mono">
-                    {formatSetValue(set, exercise.trackingType, unit)}
-                  </AppText>
+          <View>
+            {sessions.map((session, sessionIndex) => {
+              const numbers = setNumbers(session.sets);
+              return (
+                <View
+                  key={session.workoutId}
+                  style={[styles.session, sessionIndex > 0 && styles.divider]}
+                >
+                  <Pressable
+                    onPress={() => router.push(`/workouts/${session.workoutId}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${session.workoutTitle}, ${formatRelativeDay(session.startedAt)}`}
+                    style={({ pressed }) => [styles.sessionHeader, pressed && styles.pressed]}
+                  >
+                    <AppText variant="bold" numberOfLines={1} style={styles.flex}>
+                      {session.workoutTitle}
+                    </AppText>
+                    <AppText variant="label" color={Colors.muted}>
+                      {formatRelativeDay(session.startedAt)}
+                    </AppText>
+                    <ChevronRight color={Colors.muted} size={16} strokeWidth={2} />
+                  </Pressable>
+                  {session.sets.map((set, index) => (
+                    <View key={set.setId} style={styles.historySet}>
+                      <AppText variant="mono" color={Colors.muted} style={styles.setIndex}>
+                        {setLabel(set.type, numbers[index] ?? 0)}
+                      </AppText>
+                      <AppText variant="mono">
+                        {formatSetValue(set, exercise.trackingType, unit)}
+                      </AppText>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </Card>
-          ))
+              );
+            })}
+          </View>
         )
       ) : null}
 
       {tab === "howto" && exercise.primaryMuscles.length > 0 ? (
-        <Card style={styles.muscles}>
+        <View style={styles.section}>
           <MuscleMap
             muscles={musclesWorked([
               {
@@ -209,7 +240,7 @@ export default function ExerciseDetailScreen() {
                 sets: 1,
               },
             ])}
-            height={150}
+            height={190}
           />
           <AppText variant="label" color={Colors.muted} align="center">
             Works {exercise.primaryMuscles.join(", ")}
@@ -217,26 +248,28 @@ export default function ExerciseDetailScreen() {
               ? `, helped by ${exercise.secondaryMuscles.join(", ")}`
               : ""}
           </AppText>
-        </Card>
+        </View>
       ) : null}
 
       {tab === "howto" ? (
         exercise.instructions.length === 0 ? (
           <AppText color={Colors.muted}>No instructions for this exercise.</AppText>
         ) : (
-          exercise.instructions.map((step, index) => (
-            <View key={step} style={styles.step}>
-              <View style={styles.stepNumber}>
-                <AppText variant="label">{index + 1}</AppText>
+          <View style={styles.section}>
+            {exercise.instructions.map((step, index) => (
+              <View key={step} style={styles.step}>
+                <AppText variant="bold" color={Colors.muted} style={styles.stepNumber}>
+                  {index + 1}
+                </AppText>
+                <AppText style={styles.flex}>{step}</AppText>
               </View>
-              <AppText style={styles.flex}>{step}</AppText>
-            </View>
-          ))
+            ))}
+          </View>
         )
       ) : null}
 
       {tab === "howto" && animationUrl(exercise.id) ? (
-        <AppText variant="caption" color={Colors.faint}>
+        <AppText variant="caption" color={Colors.muted}>
           Animation: ExerciseDB, © Gym visual
         </AppText>
       ) : null}
@@ -246,73 +279,57 @@ export default function ExerciseDetailScreen() {
 
 const styles = StyleSheet.create({
   missing: {
-    padding: Spacing.lg,
+    padding: Spacing.gutter,
   },
-  imageCard: {
-    overflow: "hidden",
-  },
-  image: {
-    width: "100%",
-    aspectRatio: 4 / 3,
+  content: {
+    gap: Spacing.xl,
   },
   titleBlock: {
-    gap: Spacing.sm,
+    gap: Spacing.xs,
   },
-  muscles: {
-    padding: Spacing.lg,
-    gap: Spacing.sm,
+  capitalize: {
+    textTransform: "capitalize",
   },
-  chips: {
+  section: {
+    gap: Spacing.md,
+  },
+  record: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
+    alignItems: "baseline",
+    gap: Spacing.md,
+    paddingVertical: 10,
   },
-  coach: {
-    padding: Spacing.lg,
-    gap: 6,
-  },
-  coachHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  recordGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-  },
-  recordCard: {
-    flexGrow: 1,
-    flexBasis: 0,
-    minWidth: 96,
-    padding: Spacing.md,
-    gap: 6,
-  },
-  chart: {
-    padding: Spacing.lg,
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
   },
   session: {
-    padding: Spacing.lg,
-    gap: 6,
+    paddingVertical: Spacing.md,
+    gap: 2,
+  },
+  sessionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    minHeight: 32,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   historySet: {
     flexDirection: "row",
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   setIndex: {
-    width: 18,
+    width: 22,
   },
   step: {
     flexDirection: "row",
     gap: Spacing.md,
   },
   stepNumber: {
-    width: 26,
-    height: 26,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.sm,
+    width: 18,
+    ...tabular,
   },
   flex: {
     flex: 1,

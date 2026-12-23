@@ -31,15 +31,21 @@ export function toProgressionSessions(sessions: readonly HistorySession[]): Exer
   return [...sessions].reverse().map((s) => ({ performedAt: s.startedAt, sets: s.sets }));
 }
 
-/** The number charted per session: best 1RM for loaded lifts, otherwise the best reps or time. */
-export function sessionScore(session: HistorySession, trackingType: TrackingType): number | null {
+type ScoredSet = Pick<ExerciseHistoryRow, "type" | "weightKg" | "reps" | "durationSeconds">;
+
+/** The number charted for the sets of one session: best 1RM for loaded lifts, otherwise the best reps or time. */
+export function scoreSets(sets: readonly ScoredSet[], trackingType: TrackingType): number | null {
   switch (trackingType) {
     case "weight_reps":
-      return bestOneRepMax(session.sets);
+      return bestOneRepMax(sets);
     case "reps":
-      return Math.max(0, ...session.sets.map((s) => s.reps ?? 0)) || null;
+      return Math.max(0, ...sets.map((s) => s.reps ?? 0)) || null;
     case "duration":
     case "distance_duration":
-      return Math.max(0, ...session.sets.map((s) => s.durationSeconds ?? 0)) || null;
+      return Math.max(0, ...sets.map((s) => s.durationSeconds ?? 0)) || null;
   }
+}
+
+export function sessionScore(session: HistorySession, trackingType: TrackingType): number | null {
+  return scoreSets(session.sets, trackingType);
 }

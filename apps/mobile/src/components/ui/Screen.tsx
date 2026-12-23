@@ -72,7 +72,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.gutter,
+    paddingTop: Spacing.lg,
     paddingBottom: Spacing.xxl * 2,
     gap: Spacing.lg,
   },

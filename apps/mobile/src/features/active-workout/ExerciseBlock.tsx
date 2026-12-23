@@ -6,14 +6,15 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useShallow } from "zustand/react/shallow";
 
-import { AppText, Card, OptionsSheet } from "@/components/ui";
-import { Colors, Fonts, Radii, Spacing, supersetColor } from "@/constants/theme";
+import { AppText, OptionsSheet } from "@/components/ui";
+import { Colors, Fonts, Spacing } from "@/constants/theme";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 import { confirm } from "@/lib/dialog";
 
+import { blockStyles } from "./block-styles";
 import { columnsFor } from "./columns";
 import { SET_ROW_COLUMNS, SetRow } from "./SetRow";
-import { SupersetBadge } from "./SupersetBadge";
+import { SupersetTag } from "./SupersetTag";
 import { supersetLetters, supersetPosition } from "./supersets";
 import { useActiveWorkout } from "./use-active-workout";
 
@@ -39,11 +40,9 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
         supersetId: e.supersetId ?? null,
       }));
       const own = groups.find((e) => e.id === exerciseId)?.supersetId ?? null;
-      if (own === null) return { letter: null, index: -1, position: null };
-      const letters = supersetLetters(groups);
+      if (own === null) return { letter: null, position: null };
       return {
-        letter: letters.get(own) ?? null,
-        index: [...letters.keys()].indexOf(own),
+        letter: supersetLetters(groups).get(own) ?? null,
         position: supersetPosition(groups, exerciseId),
       };
     }),
@@ -55,39 +54,35 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
 
   const columns = columnsFor(exercise.trackingType, unit);
   const numbers = setNumbers(exercise.sets);
-  const color = superset.letter ? supersetColor(superset.index) : null;
   const linkedBelow = superset.position === "first" || superset.position === "middle";
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.header}>
+    <View style={[blockStyles.block, !isFirst && blockStyles.divider]}>
+      <View style={blockStyles.header}>
         <Pressable
-          style={styles.titleArea}
+          style={({ pressed }) => [blockStyles.titleArea, pressed && blockStyles.pressed]}
           onPress={() => router.push(`/exercises/${encodeURIComponent(exercise.exerciseId)}`)}
           accessibilityRole="link"
           accessibilityLabel={exercise.name}
+          accessibilityHint="Opens the exercise"
         >
           <ExerciseImage
             exerciseId={exercise.exerciseId}
             name={exercise.name}
             trackingType={exercise.trackingType}
-            style={styles.thumb}
           />
-          <View style={styles.titleText}>
-            <AppText variant="heading" color={Colors.accent} numberOfLines={2}>
+          <View style={blockStyles.title}>
+            <AppText variant="heading" numberOfLines={2}>
               {exercise.name}
             </AppText>
-            {superset.letter && color ? (
-              <SupersetBadge letter={superset.letter} color={color} />
-            ) : null}
+            {superset.letter ? <SupersetTag letter={superset.letter} /> : null}
           </View>
         </Pressable>
         <Pressable
           onPress={() => setMenu("main")}
           accessibilityRole="button"
           accessibilityLabel={`${exercise.name} options`}
-          hitSlop={10}
-          style={styles.menuButton}
+          style={({ pressed }) => [blockStyles.menuButton, pressed && blockStyles.pressed]}
         >
           <MoreHorizontal color={Colors.muted} size={22} strokeWidth={2} />
         </Pressable>
@@ -98,13 +93,19 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
         value={exercise.notes ?? ""}
         onChangeText={(notes) => actions.setExerciseNotes(exerciseId, notes)}
         placeholder="Add notes"
-        placeholderTextColor={Colors.faint}
+        placeholderTextColor={Colors.muted}
         selectionColor={Colors.accent}
+        accessibilityLabel={`Notes for ${exercise.name}`}
         style={styles.notes}
         multiline
       />
 
-      <Pressable onPress={() => setMenu("rest")} style={styles.rest} accessibilityRole="button">
+      <Pressable
+        onPress={() => setMenu("rest")}
+        style={({ pressed }) => [blockStyles.rest, pressed && blockStyles.pressed]}
+        accessibilityRole="button"
+        accessibilityHint="Changes the rest timer"
+      >
         <Timer color={Colors.muted} size={14} strokeWidth={2} />
         <AppText variant="label" color={Colors.muted}>
           {linkedBelow
@@ -113,23 +114,27 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
         </AppText>
       </Pressable>
 
-      <View style={styles.tableHeader}>
+      <View
+        style={blockStyles.tableHeader}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
         <AppText
           variant="caption"
-          color={Colors.faint}
+          color={Colors.muted}
           style={{ width: SET_ROW_COLUMNS.label }}
           align="center"
         >
           Set
         </AppText>
-        <AppText variant="caption" color={Colors.faint} style={styles.flex}>
+        <AppText variant="caption" color={Colors.muted} style={blockStyles.flex}>
           Previous
         </AppText>
         {columns.map((column) => (
           <AppText
             key={column.key}
             variant="caption"
-            color={Colors.faint}
+            color={Colors.muted}
             style={{ width: SET_ROW_COLUMNS.input }}
             align="center"
           >
@@ -152,20 +157,28 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
         </Animated.View>
       ))}
 
-      {/* Plain Pressable with a stretched label: Android cut it to "Add". */}
       <Pressable
         onPress={() => actions.addSet(exerciseId)}
-        style={({ pressed }) => [styles.addSet, pressed && styles.addSetPressed]}
+        style={({ pressed }) => [blockStyles.addSet, pressed && blockStyles.pressed]}
         accessibilityRole="button"
+        accessibilityLabel={`Add set to ${exercise.name}`}
         testID={`add-set-${exerciseId}`}
       >
-        <AppText variant="bold" align="center" style={styles.addSetLabel}>
+        <AppText variant="bold" style={blockStyles.addSetLabel}>
           + Add set
         </AppText>
       </Pressable>
 
       {/* Drawn last so it sits over the set rows; a border would change the layout. */}
-      {color ? <View style={[styles.stripe, { backgroundColor: color }]} /> : null}
+      {superset.letter ? (
+        <View
+          style={[
+            blockStyles.stripe,
+            superset.position === "first" && blockStyles.stripeFirst,
+            superset.position === "last" && blockStyles.stripeLast,
+          ]}
+        />
+      ) : null}
 
       <OptionsSheet
         visible={menu === "main"}
@@ -214,88 +227,17 @@ export function ExerciseBlock({ exerciseId, unit, isFirst, isLast }: ExerciseBlo
           onPress: () => actions.setRestSeconds(exerciseId, seconds),
         }))}
       />
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    overflow: "hidden",
-  },
-  stripe: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-  },
-  titleArea: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  titleText: {
-    flex: 1,
-    gap: 6,
-  },
-  thumb: {
-    width: 52,
-    height: 52,
-    borderRadius: Radii.md,
-  },
-  menuButton: {
-    alignSelf: "flex-start",
-    paddingTop: 4,
-  },
   notes: {
-    marginHorizontal: Spacing.lg,
+    marginHorizontal: Spacing.gutter,
     marginTop: Spacing.sm,
     paddingVertical: 4,
     color: Colors.text,
     fontFamily: Fonts.regular,
     fontSize: 14,
-  },
-  rest: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-    marginHorizontal: Spacing.lg,
-    marginTop: 2,
-    marginBottom: Spacing.sm,
-  },
-  tableHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingTop: 6,
-    paddingBottom: 4,
-  },
-  flex: {
-    flex: 1,
-  },
-  addSetLabel: {
-    alignSelf: "stretch",
-  },
-  addSetPressed: {
-    backgroundColor: Colors.surfaceAlt,
-  },
-  addSet: {
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceRaised,
-    margin: 12,
-    marginTop: 8,
-    paddingVertical: 11,
-    borderRadius: Radii.md,
-    borderCurve: "continuous",
   },
 });

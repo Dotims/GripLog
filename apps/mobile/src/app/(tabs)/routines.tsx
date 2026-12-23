@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ClipboardList, Play, Plus, Upload } from "lucide-react-native";
+import { Play, Plus, Upload } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 
 import {
@@ -30,77 +30,84 @@ export default function WorkoutTab() {
   };
 
   return (
-    <Screen scroll>
-      <ScreenHeader eyebrow="Train" title="Workout" />
+    <Screen scroll contentContainerStyle={styles.content}>
+      <ScreenHeader title="Workout" />
 
-      <View style={styles.quickStart}>
-        <SectionLabel>Quick start</SectionLabel>
-        {hasActiveWorkout ? (
-          <Button label="Resume workout" icon={Play} size="lg" variant="dark" onPress={resume} />
-        ) : (
+      {hasActiveWorkout ? (
+        <Button label="Resume workout" icon={Play} size="lg" onPress={resume} />
+      ) : (
+        <Button
+          label="Start empty workout"
+          icon={Play}
+          size="lg"
+          onPress={startEmpty}
+          testID="start-empty"
+        />
+      )}
+
+      <View style={styles.section}>
+        <SectionLabel>Routines</SectionLabel>
+        <View style={styles.actions}>
           <Button
-            label="Start empty workout"
-            icon={Play}
-            size="lg"
-            onPress={startEmpty}
-            testID="start-empty"
+            label="New routine"
+            icon={Plus}
+            variant="secondary"
+            onPress={newRoutine}
+            style={styles.flex}
           />
+          <Button
+            label="Import"
+            icon={Upload}
+            variant="secondary"
+            onPress={() => router.push("/import")}
+            style={styles.flex}
+          />
+        </View>
+
+        {routines.length === 0 ? (
+          <EmptyState
+            title="No routines"
+            message="Save the workouts you repeat as routines and start them in one tap."
+          />
+        ) : (
+          routines.map((routine, index) => (
+            <Appear key={routine.id} index={index}>
+              <Card
+                onPress={() => router.push(`/routines/${routine.id}`)}
+                accessibilityLabel={routine.name}
+                style={styles.routine}
+              >
+                <View style={styles.routineText}>
+                  <AppText variant="heading" numberOfLines={1}>
+                    {routine.name}
+                  </AppText>
+                  <AppText variant="label" color={Colors.muted} numberOfLines={2}>
+                    {routine.exercises.map((e) => e.exercise.name).join(", ") || "No exercises yet"}
+                  </AppText>
+                </View>
+                {/* Grey, not red: the one red button of this screen is the start at the top. */}
+                <Button
+                  label="Start"
+                  size="sm"
+                  icon={Play}
+                  variant="secondary"
+                  onPress={() => startRoutine(routine.id)}
+                  disabled={routine.exercises.length === 0}
+                />
+              </Card>
+            </Appear>
+          ))
         )}
       </View>
-
-      <SectionLabel>Routines</SectionLabel>
-      <View style={styles.actions}>
-        <Button
-          label="New routine"
-          icon={Plus}
-          variant="secondary"
-          onPress={newRoutine}
-          style={styles.flex}
-        />
-        <Button
-          label="Import"
-          icon={Upload}
-          variant="secondary"
-          onPress={() => router.push("/import")}
-          style={styles.flex}
-        />
-      </View>
-
-      {routines.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="No routines"
-          message="Save the workouts you repeat as routines and start them in one tap."
-        />
-      ) : (
-        routines.map((routine, index) => (
-          <Appear key={routine.id} index={index}>
-            <Card onPress={() => router.push(`/routines/${routine.id}`)} style={styles.routine}>
-              <View style={styles.routineText}>
-                <AppText variant="title" numberOfLines={1}>
-                  {routine.name}
-                </AppText>
-                <AppText color={Colors.muted} numberOfLines={2}>
-                  {routine.exercises.map((e) => e.exercise.name).join(", ") || "No exercises yet"}
-                </AppText>
-              </View>
-              <Button
-                label="Start"
-                size="sm"
-                icon={Play}
-                onPress={() => startRoutine(routine.id)}
-                disabled={routine.exercises.length === 0}
-              />
-            </Card>
-          </Appear>
-        ))
-      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  quickStart: {
+  content: {
+    gap: Spacing.xl,
+  },
+  section: {
     gap: Spacing.md,
   },
   actions: {

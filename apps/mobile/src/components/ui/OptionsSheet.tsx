@@ -1,9 +1,11 @@
+import { Check } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Colors, Radii, Spacing } from "@/constants/theme";
+import { holdDialogs } from "@/lib/dialog";
 
 import { AppText } from "./AppText";
 
@@ -33,6 +35,8 @@ export function OptionsSheet({ visible, title, options, onClose }: OptionsSheetP
     const timer = setTimeout(() => setMounted(false), CLOSE_MS);
     return () => clearTimeout(timer);
   }, [visible, mounted]);
+  // An option may ask for a dialog; it waits until this sheet has left the screen.
+  useEffect(() => (mounted ? holdDialogs() : undefined), [mounted]);
 
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
@@ -42,7 +46,12 @@ export function OptionsSheet({ visible, title, options, onClose }: OptionsSheetP
           exiting={FadeOut.duration(CLOSE_MS)}
           style={styles.backdrop}
         >
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          />
         </Animated.View>
       ) : null}
       {visible ? (
@@ -50,10 +59,16 @@ export function OptionsSheet({ visible, title, options, onClose }: OptionsSheetP
           entering={SlideInDown.springify().damping(24).stiffness(240)}
           exiting={SlideOutDown.duration(CLOSE_MS)}
           style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}
+          accessibilityViewIsModal
         >
           <View style={styles.grabber} />
           {title ? (
-            <AppText variant="caption" color={Colors.muted} style={styles.title}>
+            <AppText
+              variant="label"
+              color={Colors.muted}
+              accessibilityRole="header"
+              style={styles.title}
+            >
               {title}
             </AppText>
           ) : null}
@@ -61,27 +76,28 @@ export function OptionsSheet({ visible, title, options, onClose }: OptionsSheetP
             <Pressable
               key={option.label}
               accessibilityRole="button"
+              accessibilityState={{ selected: option.selected ?? false }}
               onPress={() => {
                 onClose();
                 option.onPress();
               }}
-              style={({ pressed }) => [
-                styles.option,
-                option.selected && styles.selected,
-                pressed && { backgroundColor: Colors.surfaceAlt },
-              ]}
+              style={({ pressed }) => [styles.option, pressed && styles.pressed]}
             >
               <AppText
                 variant="heading"
-                color={
-                  option.destructive ? Colors.error : option.selected ? Colors.accent : Colors.text
-                }
+                color={option.destructive ? Colors.error : Colors.text}
+                style={styles.flex}
               >
                 {option.label}
               </AppText>
+              {option.selected ? <Check color={Colors.text} size={20} strokeWidth={2.4} /> : null}
             </Pressable>
           ))}
-          <Pressable onPress={onClose} style={styles.cancel} accessibilityRole="button">
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.option, styles.cancel, pressed && styles.pressed]}
+          >
             <AppText variant="heading" color={Colors.muted}>
               Cancel
             </AppText>
@@ -102,36 +118,41 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm,
     paddingTop: Spacing.sm,
-    gap: 2,
     backgroundColor: Colors.surfaceRaised,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: Radii.lg,
+    borderTopRightRadius: Radii.lg,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
-    height: 5,
-    borderRadius: 3,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: Colors.faint,
     marginBottom: Spacing.md,
   },
   title: {
     paddingHorizontal: Spacing.md,
-    paddingBottom: 6,
+    paddingBottom: Spacing.sm,
   },
   option: {
-    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    minHeight: 50,
+    paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.md,
-    borderRadius: Radii.md,
+    borderRadius: Radii.sm,
   },
-  selected: {
-    backgroundColor: Colors.accentSoft,
+  pressed: {
+    backgroundColor: Colors.surfaceAlt,
+  },
+  flex: {
+    flex: 1,
   },
   cancel: {
-    alignItems: "center",
-    paddingVertical: 14,
-    marginTop: 4,
+    justifyContent: "center",
+    marginTop: Spacing.xs,
   },
 });

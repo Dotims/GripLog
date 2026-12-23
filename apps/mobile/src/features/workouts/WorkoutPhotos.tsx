@@ -118,9 +118,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: Colors.surfaceAlt,
   },
   pressed: {
     backgroundColor: Colors.surfaceRaised,

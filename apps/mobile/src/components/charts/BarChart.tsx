@@ -65,15 +65,18 @@ export function BarChart({ data, height = 120, highlightKey }: BarChartProps) {
       </View>
       <View style={styles.labels}>
         {data.map((datum) => (
-          <AppText
-            key={datum.key}
-            variant="label"
-            color={datum.key === highlightKey ? Colors.text : Colors.faint}
-            style={styles.label}
-            numberOfLines={1}
-          >
-            {datum.label}
-          </AppText>
+          <View key={datum.key} style={styles.labelCell}>
+            {datum.label ? (
+              <AppText
+                variant="caption"
+                color={datum.key === highlightKey ? Colors.text : Colors.muted}
+                numberOfLines={1}
+                style={styles.label}
+              >
+                {datum.label}
+              </AppText>
+            ) : null}
+          </View>
         ))}
       </View>
     </View>
@@ -82,7 +85,7 @@ export function BarChart({ data, height = 120, highlightKey }: BarChartProps) {
 
 const styles = StyleSheet.create({
   wrapper: {
-    gap: 8,
+    gap: 6,
   },
   plot: {
     flexDirection: "row",
@@ -96,15 +99,21 @@ const styles = StyleSheet.create({
   },
   bar: {
     width: "100%",
-    borderRadius: 6,
+    borderRadius: 4,
   },
   labels: {
     flexDirection: "row",
     gap: 6,
+    height: 16,
   },
-  label: {
+  labelCell: {
     flex: 1,
-    fontSize: 10,
-    textAlign: "center",
+  },
+  // Starts at the bar's left edge and may run under the next, empty label.
+  label: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: 64,
   },
 });

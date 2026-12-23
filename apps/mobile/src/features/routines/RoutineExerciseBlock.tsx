@@ -7,24 +7,28 @@ import { useShallow } from "zustand/react/shallow";
 
 import {
   AppText,
-  Card,
   DurationInput,
   NumberInput,
   OptionsSheet,
   RepRangeInput,
   SwipeToDelete,
 } from "@/components/ui";
-import { Colors, Radii, Spacing, supersetColor } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
 import { columnsFor, type SetColumn } from "@/features/active-workout/columns";
 import { REST_OPTIONS } from "@/features/active-workout/ExerciseBlock";
-import { SET_TYPE_LABELS, SET_TYPE_STYLES } from "@/features/active-workout/SetRow";
-import { SupersetBadge } from "@/features/active-workout/SupersetBadge";
+import { blockStyles } from "@/features/active-workout/block-styles";
+import {
+  SET_LABEL_WIDTH,
+  SET_TYPE_LABELS,
+  SetTypeLabel,
+} from "@/features/active-workout/SetTypeLabel";
+import { SupersetTag } from "@/features/active-workout/SupersetTag";
 import { supersetLetters, supersetPosition } from "@/features/active-workout/supersets";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 
 import { useRoutineDraft, type RoutineDraftSet } from "./routine-draft";
 
-type RoutineExerciseCardProps = {
+type RoutineExerciseBlockProps = {
   exerciseId: string;
   unit: WeightUnit;
   defaultRestSeconds: number;
@@ -32,13 +36,13 @@ type RoutineExerciseCardProps = {
   isLast: boolean;
 };
 
-export function RoutineExerciseCard({
+export function RoutineExerciseBlock({
   exerciseId,
   unit,
   defaultRestSeconds,
   isFirst,
   isLast,
-}: RoutineExerciseCardProps) {
+}: RoutineExerciseBlockProps) {
   const exercise = useRoutineDraft((state) =>
     state.draft?.exercises.find((e) => e.id === exerciseId),
   );
@@ -46,11 +50,9 @@ export function RoutineExerciseCard({
     useShallow((state) => {
       const groups = state.draft?.exercises ?? [];
       const own = groups.find((e) => e.id === exerciseId)?.supersetId ?? null;
-      if (own === null) return { letter: null, index: -1, position: null };
-      const letters = supersetLetters(groups);
+      if (own === null) return { letter: null, position: null };
       return {
-        letter: letters.get(own) ?? null,
-        index: [...letters.keys()].indexOf(own),
+        letter: supersetLetters(groups).get(own) ?? null,
         position: supersetPosition(groups, exerciseId),
       };
     }),
@@ -63,39 +65,39 @@ export function RoutineExerciseCard({
 
   const columns = columnsFor(exercise.trackingType, unit);
   const numbers = setNumbers(exercise.sets);
-  const color = superset.letter ? supersetColor(superset.index) : null;
   const linkedBelow = superset.position === "first" || superset.position === "middle";
   const rest = exercise.restSeconds ?? defaultRestSeconds;
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.header}>
+    <View style={[blockStyles.block, !isFirst && blockStyles.divider]}>
+      <View style={blockStyles.header}>
         <ExerciseImage
           exerciseId={exercise.exerciseId}
           name={exercise.name}
           trackingType={exercise.trackingType}
-          style={styles.thumb}
         />
-        <View style={styles.title}>
+        <View style={blockStyles.title}>
           <AppText variant="heading" numberOfLines={2}>
             {exercise.name}
           </AppText>
-          {superset.letter && color ? (
-            <SupersetBadge letter={superset.letter} color={color} />
-          ) : null}
+          {superset.letter ? <SupersetTag letter={superset.letter} /> : null}
         </View>
         <Pressable
           onPress={() => setMenu("main")}
           accessibilityRole="button"
           accessibilityLabel={`${exercise.name} options`}
-          hitSlop={10}
-          style={styles.menuButton}
+          style={({ pressed }) => [blockStyles.menuButton, pressed && blockStyles.pressed]}
         >
           <MoreHorizontal color={Colors.muted} size={22} strokeWidth={2} />
         </Pressable>
       </View>
 
-      <Pressable onPress={() => setMenu("rest")} style={styles.rest} accessibilityRole="button">
+      <Pressable
+        onPress={() => setMenu("rest")}
+        style={({ pressed }) => [blockStyles.rest, pressed && blockStyles.pressed]}
+        accessibilityRole="button"
+        accessibilityHint="Changes the rest timer"
+      >
         <Timer color={Colors.muted} size={14} strokeWidth={2} />
         <AppText variant="label" color={Colors.muted}>
           {linkedBelow
@@ -104,16 +106,25 @@ export function RoutineExerciseCard({
         </AppText>
       </Pressable>
 
-      <View style={styles.tableHeader}>
-        <AppText variant="caption" color={Colors.faint} style={styles.labelColumn} align="center">
+      <View
+        style={blockStyles.tableHeader}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <AppText
+          variant="caption"
+          color={Colors.muted}
+          style={{ width: SET_LABEL_WIDTH }}
+          align="center"
+        >
           Set
         </AppText>
         {columns.map((column) => (
           <AppText
             key={column.key}
             variant="caption"
-            color={Colors.faint}
-            style={styles.flex}
+            color={Colors.muted}
+            style={blockStyles.flex}
             align="center"
           >
             {column.key === "reps" ? "Reps or range" : column.label}
@@ -128,17 +139,11 @@ export function RoutineExerciseCard({
             accessibilityLabel="Delete set"
           >
             <View style={styles.setRow}>
-              <Pressable
+              <SetTypeLabel
+                label={setLabel(set.type, numbers[index] ?? 0)}
                 onPress={() => setTypeMenuFor(set)}
-                accessibilityRole="button"
                 accessibilityLabel={`Set ${setLabel(set.type, numbers[index] ?? 0)} options`}
-                hitSlop={4}
-                style={[styles.setLabel, { backgroundColor: SET_TYPE_STYLES[set.type].background }]}
-              >
-                <AppText variant="bold" color={SET_TYPE_STYLES[set.type].ink}>
-                  {setLabel(set.type, numbers[index] ?? 0)}
-                </AppText>
-              </Pressable>
+              />
               {columns.map((column) => (
                 <TargetField
                   key={column.key}
@@ -152,19 +157,27 @@ export function RoutineExerciseCard({
         </Animated.View>
       ))}
 
-      {/* Plain Pressable with a stretched label: Android cut it to "Add". */}
       <Pressable
         onPress={() => actions.addSet(exerciseId)}
-        style={({ pressed }) => [styles.addSet, pressed && styles.addSetPressed]}
+        style={({ pressed }) => [blockStyles.addSet, pressed && blockStyles.pressed]}
         accessibilityRole="button"
+        accessibilityLabel={`Add set to ${exercise.name}`}
       >
-        <AppText variant="bold" align="center" style={styles.addSetLabel}>
+        <AppText variant="bold" style={blockStyles.addSetLabel}>
           + Add set
         </AppText>
       </Pressable>
 
       {/* Drawn last so it sits over the set rows; a border would change the layout. */}
-      {color ? <View style={[styles.stripe, { backgroundColor: color }]} /> : null}
+      {superset.letter ? (
+        <View
+          style={[
+            blockStyles.stripe,
+            superset.position === "first" && blockStyles.stripeFirst,
+            superset.position === "last" && blockStyles.stripeLast,
+          ]}
+        />
+      ) : null}
 
       <OptionsSheet
         visible={menu === "main"}
@@ -234,7 +247,7 @@ export function RoutineExerciseCard({
             : []
         }
       />
-    </Card>
+    </View>
   );
 }
 
@@ -288,56 +301,6 @@ function TargetField({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    overflow: "hidden",
-  },
-  stripe: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-  },
-  thumb: {
-    width: 52,
-    height: 52,
-    borderRadius: Radii.md,
-  },
-  title: {
-    flex: 1,
-    gap: 6,
-  },
-  menuButton: {
-    alignSelf: "flex-start",
-    paddingTop: 4,
-  },
-  rest: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-    marginHorizontal: Spacing.lg,
-    marginTop: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
-  tableHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 4,
-    paddingBottom: 4,
-  },
-  labelColumn: {
-    width: 34,
-  },
   flex: {
     flex: 1,
   },
@@ -345,31 +308,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.gutter,
     paddingVertical: 5,
-    backgroundColor: Colors.surface,
-  },
-  setLabel: {
-    width: 34,
-    height: 30,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radii.sm,
-    borderCurve: "continuous",
-  },
-  addSetLabel: {
-    alignSelf: "stretch",
-  },
-  addSetPressed: {
-    backgroundColor: Colors.surfaceAlt,
-  },
-  addSet: {
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceRaised,
-    margin: 12,
-    marginTop: 8,
-    paddingVertical: 11,
-    borderRadius: Radii.md,
-    borderCurve: "continuous",
+    backgroundColor: Colors.background,
   },
 });

@@ -5,9 +5,10 @@ import { Colors } from "@/constants/theme";
 
 import { bestSide, type WorkedMuscle } from "./muscles";
 
-// Helpers in a muted red, the main work in the accent.
-const INTENSITY = ["rgba(255, 71, 87, 0.42)", Colors.accent] as const;
-const BODY = "#2E2E33";
+// Greys, not the accent: the main work is the lightest, helpers sit between it and the body.
+export const MUSCLE_COLORS = { body: "#2A2A2F", helper: "#77777F", main: Colors.text } as const;
+const INTENSITY = [MUSCLE_COLORS.helper, MUSCLE_COLORS.main] as const;
+const BODY = MUSCLE_COLORS.body;
 
 /** The drawing is 200 by 400 points at scale 1. */
 const BASE_HEIGHT = 400;

@@ -1,4 +1,4 @@
-import { formatDuration, formatNumber, toDisplayWeight, type WeightUnit } from "@griplog/core";
+import type { WeightUnit } from "@griplog/core";
 import { Image } from "expo-image";
 import { Trophy } from "lucide-react-native";
 import type { ReactNode } from "react";
@@ -6,10 +6,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText, Card } from "@/components/ui";
 import { Colors, Fonts, Radii, Spacing, tabular } from "@/constants/theme";
-import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 import { formatRelativeDay, formatTime } from "@/lib/dates";
 
-import type { WorkoutSummary } from "./summary";
+import { summaryLine, type WorkoutSummary } from "./summary";
 
 const VISIBLE_EXERCISES = 3;
 
@@ -39,28 +38,41 @@ export function WorkoutCard({
 
   const body = (
     <>
-      <View style={styles.top}>
-        {author ? (
+      {author ? (
+        <View style={styles.author}>
           <View style={styles.avatar}>
-            <AppText variant="label" color={Colors.text} style={styles.avatarText}>
+            <AppText variant="caption" style={styles.semibold}>
               {author.initials}
             </AppText>
           </View>
-        ) : null}
-        <View style={styles.flex}>
-          {author ? <AppText variant="bold">{author.name}</AppText> : null}
+          <AppText variant="bold" numberOfLines={1} style={styles.flex}>
+            {author.name}
+          </AppText>
+        </View>
+      ) : null}
+
+      <View style={styles.head}>
+        <View style={styles.line}>
+          <AppText variant="heading" numberOfLines={2} style={styles.flex}>
+            {title}
+          </AppText>
           <AppText variant="label" color={Colors.muted}>
             {formatRelativeDay(startedAt)} at {formatTime(startedAt)}
           </AppText>
         </View>
-        {summary.records > 0 ? (
-          <View style={styles.records}>
-            <Trophy color={Colors.gold} size={13} strokeWidth={2.2} />
-            <AppText variant="label" color={Colors.gold} style={styles.recordsText}>
-              {summary.records} {summary.records === 1 ? "PR" : "PRs"}
-            </AppText>
-          </View>
-        ) : null}
+        <View style={styles.line}>
+          <AppText variant="label" color={Colors.muted} style={styles.flex}>
+            {summaryLine(summary, unit)}
+          </AppText>
+          {summary.records > 0 ? (
+            <View style={styles.records}>
+              <Trophy color={Colors.gold} size={13} strokeWidth={2.2} />
+              <AppText variant="label" color={Colors.gold} style={styles.semibold}>
+                {summary.records} {summary.records === 1 ? "PR" : "PRs"}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       {photoUri ? (
@@ -72,40 +84,19 @@ export function WorkoutCard({
         />
       ) : null}
 
-      <AppText variant="title" numberOfLines={2}>
-        {title}
-      </AppText>
-
-      <View style={styles.stats}>
-        <Metric label="Time" value={formatDuration(summary.durationSeconds)} />
-        <Metric
-          label="Volume"
-          value={`${formatNumber(toDisplayWeight(summary.volumeKg, unit), 0)} ${unit}`}
-        />
-        <Metric label="Sets" value={String(summary.sets)} />
-      </View>
-
-      <View style={styles.exercises}>
+      <View>
         {summary.exercises.slice(0, VISIBLE_EXERCISES).map((exercise, index) => (
           <View key={`${exercise.name}-${index}`} style={styles.exerciseRow}>
-            {exercise.exerciseId ? (
-              <ExerciseImage
-                exerciseId={exercise.exerciseId}
-                name={exercise.name}
-                trackingType={exercise.trackingType}
-                style={styles.thumb}
-              />
-            ) : null}
-            <AppText numberOfLines={1} style={styles.flex} color={Colors.text}>
-              {exercise.name}
+            <AppText color={Colors.muted} style={[styles.sets, tabular]}>
+              {exercise.sets} ×
             </AppText>
-            <AppText variant="label" color={Colors.muted}>
-              {exercise.sets} {exercise.sets === 1 ? "set" : "sets"}
+            <AppText numberOfLines={1} style={styles.flex}>
+              {exercise.name}
             </AppText>
           </View>
         ))}
         {hidden > 0 ? (
-          <AppText variant="label" color={Colors.faint}>
+          <AppText color={Colors.muted} style={styles.more}>
             and {hidden} more {hidden === 1 ? "exercise" : "exercises"}
           </AppText>
         ) : null}
@@ -138,18 +129,7 @@ export function WorkoutCard({
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.metric}>
-      <AppText variant="label" color={Colors.muted}>
-        {label}
-      </AppText>
-      <AppText variant="heading" numberOfLines={1} style={tabular}>
-        {value}
-      </AppText>
-    </View>
-  );
-}
+const SETS_WIDTH = 34;
 
 const styles = StyleSheet.create({
   card: {
@@ -164,66 +144,53 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
   },
-  top: {
+  author: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: Spacing.sm,
   },
   avatar: {
-    width: 36,
-    height: 36,
+    width: 28,
+    height: 28,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.surfaceAlt,
     borderRadius: Radii.pill,
   },
-  avatarText: {
+  semibold: {
     fontFamily: Fonts.semibold,
   },
   flex: {
     flex: 1,
   },
+  head: {
+    gap: 2,
+  },
+  line: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: Spacing.md,
+  },
   records: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: Colors.goldSoft,
-    borderRadius: Radii.pill,
-  },
-  recordsText: {
-    fontFamily: Fonts.semibold,
   },
   photo: {
     width: "100%",
     aspectRatio: 16 / 10,
-    borderRadius: Radii.md,
+    borderRadius: Radii.sm,
     borderCurve: "continuous",
     backgroundColor: Colors.surfaceRaised,
   },
-  stats: {
-    flexDirection: "row",
-    gap: Spacing.md,
-  },
-  metric: {
-    flex: 1,
-    gap: 2,
-  },
-  exercises: {
-    gap: 10,
-    paddingTop: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Colors.hairline,
-  },
   exerciseRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
+    alignItems: "baseline",
   },
-  thumb: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+  sets: {
+    width: SETS_WIDTH,
+  },
+  more: {
+    marginLeft: SETS_WIDTH,
   },
 });

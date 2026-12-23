@@ -3,18 +3,18 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pencil, Play, Trash2 } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 
-import { AppText, Button, Card, Screen } from "@/components/ui";
-import { Colors, Spacing, supersetColor } from "@/constants/theme";
+import { AppText, Button, Screen } from "@/components/ui";
+import { Colors, Spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
-import { SupersetBadge } from "@/features/active-workout/SupersetBadge";
+import { SupersetTag } from "@/features/active-workout/SupersetTag";
 import { restsAfter, supersetLetters } from "@/features/active-workout/supersets";
 import { useStartWorkout } from "@/features/active-workout/use-start-workout";
 import { usePreferences } from "@/features/profile/PreferencesProvider";
 import { useRoutine } from "@/features/routines/hooks";
 import { deleteRoutine } from "@/features/routines/repository";
+import { planLine } from "@/features/routines/plan-line";
 import { useRoutineDraft } from "@/features/routines/routine-draft";
-import { formatTarget } from "@/features/workouts/format-set";
 import { confirm } from "@/lib/dialog";
 
 export default function RoutineDetailScreen() {
@@ -80,13 +80,14 @@ export default function RoutineDetailScreen() {
     });
 
   return (
-    <Screen scroll edges={[]}>
+    <Screen scroll edges={[]} contentContainerStyle={styles.content}>
       <View style={styles.heading}>
-        <AppText variant="label" color={Colors.muted}>
-          Routine · {routine.exercises.length}{" "}
-          {routine.exercises.length === 1 ? "exercise" : "exercises"}
+        <AppText variant="display" accessibilityRole="header">
+          {routine.name}
         </AppText>
-        <AppText variant="display">{routine.name}</AppText>
+        <AppText color={Colors.muted}>
+          {routine.exercises.length} {routine.exercises.length === 1 ? "exercise" : "exercises"}
+        </AppText>
         {routine.notes ? <AppText color={Colors.muted}>{routine.notes}</AppText> : null}
       </View>
 
@@ -98,71 +99,64 @@ export default function RoutineDetailScreen() {
         disabled={routine.exercises.length === 0}
       />
 
-      {routine.exercises.map((exercise) => (
-        <Card key={exercise.id} style={styles.exercise}>
-          <ExerciseImage
-            exerciseId={exercise.exerciseId}
-            trackingType={exercise.exercise.trackingType}
-            name={exercise.exercise.name}
-            style={styles.thumb}
-          />
-          <View style={styles.flex}>
-            <AppText variant="heading">{exercise.exercise.name}</AppText>
-            <AppText variant="label" color={Colors.muted}>
-              {exercise.sets.length} {exercise.sets.length === 1 ? "set" : "sets"} ·{" "}
-              {restsAfter(routine.exercises, exercise.id)
-                ? `rest ${formatClock(exercise.restSeconds ?? defaultRestSeconds)}`
-                : "no rest, straight to the next"}
-            </AppText>
-            {exercise.sets.some(
-              (s) =>
-                s.weightKg !== null ||
-                s.reps !== null ||
-                s.durationSeconds !== null ||
-                s.distanceMeters !== null,
-            ) ? (
-              <AppText variant="mono" color={Colors.muted} numberOfLines={2}>
-                {exercise.sets
-                  .map((s) => formatTarget(s, exercise.exercise.trackingType, unit))
-                  .join(", ")}
+      <View>
+        {routine.exercises.map((exercise, index) => (
+          <View key={exercise.id} style={[styles.exercise, index > 0 && styles.divider]}>
+            <ExerciseImage
+              exerciseId={exercise.exerciseId}
+              trackingType={exercise.exercise.trackingType}
+              name={exercise.exercise.name}
+            />
+            <View style={styles.flex}>
+              <AppText variant="bold">{exercise.exercise.name}</AppText>
+              <AppText variant="label" color={Colors.muted}>
+                {planLine(exercise.sets, exercise.exercise.trackingType, unit) || "No sets yet"}
+                {" · "}
+                {restsAfter(routine.exercises, exercise.id)
+                  ? `rest ${formatClock(exercise.restSeconds ?? defaultRestSeconds)}`
+                  : "no rest"}
               </AppText>
-            ) : null}
-            {exercise.supersetId !== null && letters.has(exercise.supersetId) ? (
-              <SupersetBadge
-                letter={letters.get(exercise.supersetId)!}
-                color={supersetColor([...letters.keys()].indexOf(exercise.supersetId))}
-              />
-            ) : null}
+              {exercise.supersetId !== null && letters.has(exercise.supersetId) ? (
+                <SupersetTag letter={letters.get(exercise.supersetId)!} />
+              ) : null}
+            </View>
           </View>
-        </Card>
-      ))}
+        ))}
+      </View>
 
-      <Button label="Edit routine" icon={Pencil} variant="secondary" onPress={edit} />
-      <Button label="Delete routine" icon={Trash2} variant="danger" onPress={remove} />
+      <View style={styles.actions}>
+        <Button label="Edit routine" icon={Pencil} variant="secondary" onPress={edit} />
+        <Button label="Delete routine" icon={Trash2} variant="danger" onPress={remove} />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   missing: {
-    padding: Spacing.lg,
+    padding: Spacing.gutter,
+  },
+  content: {
+    gap: Spacing.xl,
   },
   heading: {
-    gap: 4,
+    gap: Spacing.xs,
   },
   exercise: {
     flexDirection: "row",
     gap: Spacing.md,
-    padding: Spacing.md,
+    paddingVertical: Spacing.md,
     alignItems: "center",
   },
-  thumb: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
   },
   flex: {
     flex: 1,
     gap: 2,
+  },
+  actions: {
+    gap: Spacing.sm,
   },
 });

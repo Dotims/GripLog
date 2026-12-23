@@ -1,35 +1,35 @@
-// Red: actions and progress. Green: done. Gold: personal records. Everything else is grey.
+// Accent: the primary action and the one current thing. Green: a done set. Gold: a personal record.
+// Blue: the streak freeze. Error: destructive actions and validation. Everything else is grey.
 export const Colors = {
   background: "#0A0A0B",
   surface: "#141416",
   surfaceRaised: "#1C1C1F",
   surfaceAlt: "#26262A",
-  hairline: "rgba(255, 255, 255, 0.07)",
+  surfacePressed: "#303036",
+  hairline: "rgba(255, 255, 255, 0.09)",
   text: "#F4F4F6",
   muted: "#9B9BA4",
+  /** Strokes, dividers and disabled glyphs. Too dim for text. */
   faint: "#5E5E66",
   accent: "#FF4757",
   accentPressed: "#E23E4D",
-  accentSoft: "rgba(255, 71, 87, 0.14)",
-  accentInk: "#FFFFFF",
+  /** Text and icons on an accent fill. */
+  accentInk: "#0A0A0B",
   success: "#32D17A",
-  successSoft: "rgba(50, 209, 122, 0.12)",
-  /** Opaque, so it can animate to and from the card surface. */
-  successRow: "#182B22",
+  /** Opaque, so a set row can animate to it from the background. */
+  successRow: "#14261D",
   gold: "#F5C451",
-  goldSoft: "rgba(245, 196, 81, 0.14)",
+  freeze: "#60A5FA",
   error: "#FF5A4F",
   overlay: "rgba(0, 0, 0, 0.6)",
   chartIdle: "#34343A",
   /** Behind exercise animations, which have a white background. */
   media: "#FFFFFF",
+  /** Laid over the panel and its picture to soften the white. */
+  mediaShade: "rgba(10, 10, 11, 0.08)",
+  /** The glyph on the panel when an exercise has no picture. */
+  mediaInk: "#6E6E77",
 } as const;
-
-export const SupersetColors = ["#60A5FA", "#34D3C0", "#F472B6", "#A3E635"] as const;
-
-export function supersetColor(index: number): string {
-  return SupersetColors[index % SupersetColors.length]!;
-}
 
 /** Onest in four weights, loaded in the root layout. */
 export const Fonts = {
@@ -44,14 +44,17 @@ export const Spacing = {
   sm: 8,
   md: 12,
   lg: 16,
+  /** Side margin of every screen. */
+  gutter: 20,
   xl: 24,
   xxl: 32,
 } as const;
 
+/** sm: inputs and thumbnails. md: surfaces and buttons. lg: sheets and dialogs. */
 export const Radii = {
-  sm: 10,
-  md: 14,
-  card: 20,
+  sm: 8,
+  md: 12,
+  lg: 16,
   pill: 999,
 } as const;
 

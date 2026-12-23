@@ -55,7 +55,7 @@ export function DurationInput({
       accessibilityLabel={accessibilityLabel}
       value={toText(digits)}
       placeholder={placeholder}
-      placeholderTextColor={Colors.faint}
+      placeholderTextColor={Colors.muted}
       selectionColor={Colors.accent}
       keyboardAppearance="dark"
       keyboardType="number-pad"

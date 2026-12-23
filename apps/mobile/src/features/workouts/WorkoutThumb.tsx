@@ -5,8 +5,8 @@ import { Colors, Radii } from "@/constants/theme";
 import { MuscleMap } from "@/features/muscles/MuscleMap";
 import type { WorkedMuscle } from "@/features/muscles/muscles";
 
-const WIDTH = 56;
-const HEIGHT = 64;
+const WIDTH = 48;
+const HEIGHT = 56;
 
 export function WorkoutThumb({
   photoUri,
@@ -33,8 +33,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    borderRadius: Radii.md,
+    borderRadius: Radii.sm,
     borderCurve: "continuous",
-    backgroundColor: Colors.surfaceRaised,
+    backgroundColor: Colors.surface,
   },
 });

@@ -6,19 +6,18 @@ import { Pressable, StyleSheet, View } from "react-native";
 import {
   AppText,
   Button,
-  Card,
   IconButton,
   KeyboardToolbar,
   NumberInput,
   Screen,
   SectionLabel,
 } from "@/components/ui";
-import { Colors, Radii, Spacing } from "@/constants/theme";
+import { Colors, Spacing, tabular } from "@/constants/theme";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
 import { useExerciseHistory, useExercises, useExerciseUsage } from "@/features/exercises/hooks";
 import { groupSessions } from "@/features/exercises/sessions";
 import { useLiftGoal } from "@/features/goals/hooks";
-import { LiftGoalCard } from "@/features/goals/LiftGoalCard";
+import { LiftGoal } from "@/features/goals/LiftGoal";
 import { usePreferences } from "@/features/profile/PreferencesProvider";
 
 const CHOICES = 10;
@@ -34,17 +33,26 @@ export default function GoalsScreen() {
   const [editing, setEditing] = useState(liftGoal === null);
 
   return (
-    <Screen scroll edges={[]}>
-      <SectionLabel>Weekly goal</SectionLabel>
-      <Card style={styles.weekly}>
+    <Screen scroll edges={[]} contentContainerStyle={styles.content}>
+      <View style={styles.section}>
+        <SectionLabel>Weekly goal</SectionLabel>
         <View style={styles.stepper}>
           <IconButton
             icon={Minus}
             label="Fewer workouts"
+            tone="surface"
             onPress={() => setWeeklyGoal(weeklyGoal - 1)}
           />
-          <View style={styles.stepperValue}>
-            <AppText variant="display">{weeklyGoal}</AppText>
+          <View
+            style={styles.stepperValue}
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={`${weeklyGoal} ${weeklyGoal === 1 ? "workout a week" : "workouts a week"}`}
+            accessibilityLiveRegion="polite"
+          >
+            <AppText variant="display" style={tabular}>
+              {weeklyGoal}
+            </AppText>
             <AppText variant="label" color={Colors.muted} align="center" style={styles.stretch}>
               {weeklyGoal === 1 ? "workout a week" : "workouts a week"}
             </AppText>
@@ -52,45 +60,48 @@ export default function GoalsScreen() {
           <IconButton
             icon={Plus}
             label="More workouts"
+            tone="surface"
             onPress={() => setWeeklyGoal(weeklyGoal + 1)}
           />
         </View>
-        <AppText variant="label" color={Colors.muted} align="center">
+        <AppText variant="label" color={Colors.muted}>
           Meet it to grow your streak. Every {WEEKS_PER_FREEZE} weeks on goal earn a freeze that
           covers one missed week, for a cold or a holiday.
         </AppText>
-      </Card>
+      </View>
 
-      <SectionLabel>Lift goal</SectionLabel>
-      {current && !editing ? (
-        <>
-          <LiftGoalCard goal={current} unit={unit} />
-          <View style={styles.actions}>
-            <Button
-              label="Change goal"
-              variant="secondary"
-              style={styles.flex}
-              onPress={() => setEditing(true)}
-            />
-            <Button
-              label="Remove"
-              variant="ghost"
-              onPress={() => {
-                setLiftGoal(null);
-                setEditing(true);
-              }}
-            />
-          </View>
-        </>
-      ) : (
-        <LiftGoalEditor
-          initialExerciseId={liftGoal?.exerciseId ?? null}
-          onSave={(goal) => {
-            setLiftGoal(goal);
-            setEditing(false);
-          }}
-        />
-      )}
+      <View style={styles.section}>
+        <SectionLabel>Lift goal</SectionLabel>
+        {current && !editing ? (
+          <>
+            <LiftGoal goal={current} unit={unit} />
+            <View style={styles.actions}>
+              <Button
+                label="Change goal"
+                variant="secondary"
+                style={styles.flex}
+                onPress={() => setEditing(true)}
+              />
+              <Button
+                label="Remove"
+                variant="ghost"
+                onPress={() => {
+                  setLiftGoal(null);
+                  setEditing(true);
+                }}
+              />
+            </View>
+          </>
+        ) : (
+          <LiftGoalEditor
+            initialExerciseId={liftGoal?.exerciseId ?? null}
+            onSave={(goal) => {
+              setLiftGoal(goal);
+              setEditing(false);
+            }}
+          />
+        )}
+      </View>
       <KeyboardToolbar />
     </Screen>
   );
@@ -129,7 +140,7 @@ function LiftGoalEditor({
 
   return (
     <View style={styles.editor}>
-      <Card style={styles.list}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Lift">
         {choices.map((exercise, index) => {
           const selected = exercise.id === exerciseId;
           return (
@@ -140,15 +151,15 @@ function LiftGoalEditor({
                 setTarget(null);
               }}
               accessibilityRole="radio"
-              accessibilityState={{ selected }}
+              accessibilityState={{ checked: selected }}
+              accessibilityLabel={exercise.name}
               style={({ pressed }) => [
                 styles.choice,
                 index > 0 && styles.divider,
-                selected && styles.selected,
-                pressed && !selected && styles.pressed,
+                pressed && styles.pressed,
               ]}
             >
-              <ExerciseImage exerciseId={exercise.id} name={exercise.name} style={styles.thumb} />
+              <ExerciseImage exerciseId={exercise.id} name={exercise.name} />
               <AppText variant="bold" style={styles.flex} numberOfLines={1}>
                 {exercise.name}
               </AppText>
@@ -156,10 +167,10 @@ function LiftGoalEditor({
             </Pressable>
           );
         })}
-      </Card>
+      </View>
 
       {exerciseId ? (
-        <Card style={styles.targetCard}>
+        <View style={styles.target}>
           <View style={styles.flex}>
             <AppText variant="bold">Target 1RM</AppText>
             <AppText variant="label" color={Colors.muted}>
@@ -177,7 +188,7 @@ function LiftGoalEditor({
           <AppText variant="bold" color={Colors.muted}>
             {unit}
           </AppText>
-        </Card>
+        </View>
       ) : null}
 
       <Button
@@ -193,8 +204,10 @@ function LiftGoalEditor({
 }
 
 const styles = StyleSheet.create({
-  weekly: {
-    padding: Spacing.lg,
+  content: {
+    gap: Spacing.xxl,
+  },
+  section: {
     gap: Spacing.md,
   },
   stepper: {
@@ -218,49 +231,37 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   editor: {
-    gap: Spacing.md,
-  },
-  list: {
-    overflow: "hidden",
+    gap: Spacing.lg,
   },
   choice: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
+    minHeight: 56,
+    paddingVertical: Spacing.sm,
   },
   divider: {
     borderTopWidth: 1,
     borderTopColor: Colors.hairline,
   },
-  selected: {
-    backgroundColor: Colors.accentSoft,
-  },
   pressed: {
-    backgroundColor: Colors.surfaceRaised,
-  },
-  thumb: {
-    width: 40,
-    height: 40,
-    borderRadius: Radii.sm,
+    opacity: 0.6,
   },
   radio: {
-    width: 20,
-    height: 20,
+    width: 22,
+    height: 22,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: Colors.faint,
   },
   radioOn: {
-    borderColor: Colors.accent,
-    borderWidth: 6,
+    borderColor: Colors.text,
+    borderWidth: 7,
   },
-  targetCard: {
+  target: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    padding: Spacing.lg,
   },
   targetInput: {
     width: 88,

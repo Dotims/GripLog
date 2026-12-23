@@ -1,38 +1,38 @@
 import { Check } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { AppText, Card } from "@/components/ui";
-import { Colors, Radii } from "@/constants/theme";
+import { AppText } from "@/components/ui";
+import { Colors, Radii, Spacing, tabular } from "@/constants/theme";
 
 import { ExerciseImage } from "./ExerciseImage";
 import type { ExerciseListItem } from "./repository";
 
-type ExerciseCardProps = {
+type ExerciseRowProps = {
   exercise: ExerciseListItem;
   onPress: () => void;
+  /** Set in the picker, where rows are ticked instead of opened. */
   selected?: boolean;
   uses?: number;
 };
 
-export function ExerciseCard({ exercise, onPress, selected = false, uses }: ExerciseCardProps) {
+export function ExerciseRow({ exercise, onPress, selected, uses }: ExerciseRowProps) {
   const { name, equipment, primaryMuscles, isCustom, trackingType } = exercise;
   const meta = [primaryMuscles[0], equipment, isCustom ? "custom" : null]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <Card
+    <Pressable
       onPress={onPress}
-      style={[styles.card, selected && styles.selected]}
-      accessibilityLabel={name}
+      accessibilityRole={selected === undefined ? "button" : "checkbox"}
+      accessibilityState={selected === undefined ? undefined : { checked: selected }}
+      accessibilityLabel={[name, meta, uses ? `logged ${uses} times` : null]
+        .filter(Boolean)
+        .join(", ")}
       testID={`exercise-${exercise.id}`}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <ExerciseImage
-        exerciseId={exercise.id}
-        name={name}
-        trackingType={trackingType}
-        style={styles.thumb}
-      />
+      <ExerciseImage exerciseId={exercise.id} name={name} trackingType={trackingType} />
       <View style={styles.body}>
         <AppText variant="bold" numberOfLines={2}>
           {name}
@@ -45,36 +45,32 @@ export function ExerciseCard({ exercise, onPress, selected = false, uses }: Exer
       </View>
       {selected ? (
         <View style={styles.check}>
-          <Check color={Colors.accentInk} size={15} strokeWidth={3} />
+          <Check color={Colors.background} size={15} strokeWidth={3} />
         </View>
       ) : uses ? (
-        <AppText variant="label" color={Colors.faint}>
+        <AppText variant="label" color={Colors.muted} style={tabular}>
           {uses}×
         </AppText>
       ) : null}
-    </Card>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    padding: 10,
-    paddingRight: 16,
+    gap: Spacing.md,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.hairline,
   },
-  selected: {
-    backgroundColor: Colors.accentSoft,
-  },
-  thumb: {
-    width: 54,
-    height: 54,
-    borderRadius: Radii.md,
+  pressed: {
+    opacity: 0.6,
   },
   body: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   meta: {
     textTransform: "capitalize",
@@ -84,7 +80,7 @@ const styles = StyleSheet.create({
     height: 24,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.text,
     borderRadius: Radii.pill,
   },
 });

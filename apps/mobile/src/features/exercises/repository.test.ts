@@ -3,10 +3,11 @@ import { eq } from "drizzle-orm";
 
 import { exercises } from "@/db/schema";
 import type { Db } from "@/db/types";
+import { deleteWorkout, saveWorkout } from "@/features/workouts/repository";
 import { createTestDb } from "@/test/test-db";
-import { insertExercise } from "@/test/factories";
+import { insertExercise, workoutInput } from "@/test/factories";
 
-import { seedCatalogue } from "./repository";
+import { exerciseTrendQuery, seedCatalogue } from "./repository";
 
 const entry = (id: string, name: string): CatalogueExercise => ({
   id,
@@ -67,5 +68,63 @@ describe("seedCatalogue", () => {
     });
     expect(stored("lift-1")?.name).toBe("Lift 1");
     expect(stored("my-own")?.name).toBe("My own lift");
+  });
+});
+
+describe("exerciseTrendQuery", () => {
+  const day = (n: number) => `2026-10-0${n}T10:00:00.000Z`;
+  const weights = (sessions: number) =>
+    exerciseTrendQuery(db, sessions)
+      .all()
+      .map((row) => [row.exerciseId, row.weightKg]);
+
+  beforeEach(() => {
+    insertExercise(db, "bench");
+    insertExercise(db, "squat");
+  });
+
+  it("returns the sets of the latest sessions of each exercise, oldest first", () => {
+    saveWorkout(db, workoutInput(day(1), [{ exerciseId: "bench", sets: [[60, 5]] }]));
+    saveWorkout(
+      db,
+      workoutInput(day(3), [
+        { exerciseId: "bench", sets: [[70, 5]] },
+        { exerciseId: "squat", sets: [[100, 5]] },
+      ]),
+    );
+    saveWorkout(
+      db,
+      workoutInput(day(2), [
+        {
+          exerciseId: "bench",
+          sets: [
+            [65, 5],
+            [62.5, 8],
+          ],
+        },
+      ]),
+    );
+
+    expect(weights(2)).toEqual([
+      ["bench", 65],
+      ["bench", 62.5],
+      ["bench", 70],
+      ["squat", 100],
+    ]);
+    expect(weights(1)).toEqual([
+      ["bench", 70],
+      ["squat", 100],
+    ]);
+  });
+
+  it("carries the tracking type and skips deleted workouts", () => {
+    const gone = workoutInput(day(2), [{ exerciseId: "bench", sets: [[200, 1]] }]);
+    saveWorkout(db, workoutInput(day(1), [{ exerciseId: "bench", sets: [[60, 5]] }]));
+    saveWorkout(db, gone);
+    deleteWorkout(db, gone.id);
+
+    expect(exerciseTrendQuery(db, 12).all()).toEqual([
+      expect.objectContaining({ exerciseId: "bench", trackingType: "weight_reps", weightKg: 60 }),
+    ]);
   });
 });

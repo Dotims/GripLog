@@ -1,6 +1,5 @@
 import {
   formatClock,
-  formatDuration,
   formatNumber,
   toDisplayWeight,
   type TrackingType,
@@ -14,7 +13,7 @@ type SetValues = {
   distanceMeters: number | null;
 };
 
-/** One line per set in history views: "80 kg × 8", "12 reps", "1m", "2.5 km · 15m". */
+/** One line per set in history views: "80 kg × 8", "12 reps", "1:15", "2.5 km · 15:00". */
 export function formatSetValue(
   set: SetValues,
   trackingType: TrackingType,
@@ -29,11 +28,11 @@ export function formatSetValue(
         ? `+${formatNumber(toDisplayWeight(set.weightKg, unit))} ${unit} × ${set.reps ?? 0}`
         : `${set.reps ?? 0} reps`;
     case "duration":
-      return set.durationSeconds === null ? "-" : formatDuration(set.durationSeconds);
+      return set.durationSeconds === null ? "-" : formatClock(set.durationSeconds);
     case "distance_duration": {
       const parts = [
         set.distanceMeters === null ? null : `${formatNumber(set.distanceMeters / 1000, 2)} km`,
-        set.durationSeconds === null ? null : formatDuration(set.durationSeconds),
+        set.durationSeconds === null ? null : formatClock(set.durationSeconds),
       ].filter(Boolean);
       return parts.join(" · ") || "-";
     }

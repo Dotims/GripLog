@@ -28,7 +28,7 @@ export function ActiveWorkoutBar() {
       >
         <View style={styles.dot} />
         <View style={styles.text}>
-          <AppText variant="caption" color={Colors.accent}>
+          <AppText variant="caption" color={Colors.muted}>
             Workout in progress
           </AppText>
           <AppText variant="bold" numberOfLines={1}>
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: 12,
     backgroundColor: Colors.surfaceRaised,
-    borderRadius: Radii.card,
+    borderRadius: Radii.md,
     borderCurve: "continuous",
     borderWidth: 1,
     borderColor: Colors.hairline,

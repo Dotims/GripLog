@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Heart, LogIn, UserPlus, Users } from "lucide-react-native";
+import { Heart, LogIn, UserPlus } from "lucide-react-native";
 import type { ReactElement } from "react";
 import {
   ActivityIndicator,
@@ -31,8 +31,8 @@ function LikeButton({ workout }: { workout: FeedWorkout }) {
       style={({ pressed }) => [styles.like, pressed && { opacity: 0.6 }]}
     >
       <Heart
-        color={workout.likedByMe ? Colors.accent : Colors.text}
-        fill={workout.likedByMe ? Colors.accent : "transparent"}
+        color={workout.likedByMe ? Colors.text : Colors.muted}
+        fill={workout.likedByMe ? Colors.text : "transparent"}
         size={20}
         strokeWidth={2}
       />
@@ -102,24 +102,21 @@ export function FollowingFeed({ header }: { header: ReactElement }) {
       ListEmptyComponent={
         IS_STATIC_HOST ? (
           <EmptyState
-            icon={Users}
             title="Friends need the server"
             message="This copy runs in your browser alone. In the installed app, the workouts of people you follow show up here."
           />
         ) : !user ? (
           <EmptyState
-            icon={Users}
             title="Sign in to see friends"
             message="Follow friends and see their workouts here."
             action={<Button label="Sign in" icon={LogIn} onPress={() => router.push("/account")} />}
           />
         ) : feed.isPending ? (
-          <ActivityIndicator color={Colors.accent} />
+          <ActivityIndicator color={Colors.muted} />
         ) : feed.error ? (
           <AppText color={Colors.error}>{readableError(feed.error)}</AppText>
         ) : (
           <EmptyState
-            icon={Users}
             title="You don't follow anyone yet"
             message="Follow friends to see their workouts next to yours."
             action={
@@ -129,7 +126,7 @@ export function FollowingFeed({ header }: { header: ReactElement }) {
         )
       }
       ListFooterComponent={
-        feed.isFetchingNextPage ? <ActivityIndicator color={Colors.accent} /> : null
+        feed.isFetchingNextPage ? <ActivityIndicator color={Colors.muted} /> : null
       }
     />
   );
@@ -137,9 +134,10 @@ export function FollowingFeed({ header }: { header: ReactElement }) {
 
 const styles = StyleSheet.create({
   content: {
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.gutter,
+    paddingTop: Spacing.lg,
     paddingBottom: Spacing.xxl,
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   header: {
     gap: Spacing.lg,

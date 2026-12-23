@@ -7,19 +7,20 @@ import {
   toDisplayWeight,
 } from "@griplog/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ClipboardPlus, Repeat, Trash2, Trophy } from "lucide-react-native";
+import { ChevronRight, ClipboardPlus, Repeat, Trash2, Trophy } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { AppText, Button, Card, Screen, SectionLabel, Stat } from "@/components/ui";
-import { Colors, Radii, Spacing, supersetColor } from "@/constants/theme";
+import { AppText, Button, Figures, Screen, SectionLabel } from "@/components/ui";
+import { Colors, Spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { toRoutineInput } from "@/features/active-workout/draft";
-import { SupersetBadge } from "@/features/active-workout/SupersetBadge";
+import { SET_TYPE_NAMES } from "@/features/active-workout/SetTypeLabel";
+import { SupersetTag } from "@/features/active-workout/SupersetTag";
 import { supersetLetters } from "@/features/active-workout/supersets";
 import { useStartWorkout } from "@/features/active-workout/use-start-workout";
 import { ExerciseImage } from "@/features/exercises/ExerciseImage";
-import { MuscleMap } from "@/features/muscles/MuscleMap";
 import { musclesWorked } from "@/features/muscles/muscles";
+import { MusclesWorked } from "@/features/muscles/MusclesWorked";
 import { usePreferences } from "@/features/profile/PreferencesProvider";
 import { saveRoutine } from "@/features/routines/repository";
 import { formatSetValue } from "@/features/workouts/format-set";
@@ -90,167 +91,188 @@ export default function WorkoutDetailScreen() {
     });
 
   return (
-    <Screen scroll edges={[]}>
+    <Screen scroll edges={[]} contentContainerStyle={styles.content}>
       <View style={styles.heading}>
-        <AppText variant="label" color={Colors.muted}>
-          {formatRelativeDay(workout.startedAt)} · {formatTime(workout.startedAt)}
+        <AppText variant="display" accessibilityRole="header">
+          {workout.title}
+        </AppText>
+        <AppText color={Colors.muted}>
+          {formatRelativeDay(workout.startedAt)} at {formatTime(workout.startedAt)}
           {workout.source === "hevy" ? " · imported" : ""}
         </AppText>
-        <AppText variant="display">{workout.title}</AppText>
-        {workout.notes ? <AppText color={Colors.muted}>{workout.notes}</AppText> : null}
+        {summary.records > 0 ? (
+          <View style={styles.records}>
+            <Trophy color={Colors.gold} size={14} strokeWidth={2.2} />
+            <AppText variant="label" color={Colors.gold}>
+              {summary.records} personal {summary.records === 1 ? "record" : "records"}
+            </AppText>
+          </View>
+        ) : null}
+        {workout.notes ? <AppText>{workout.notes}</AppText> : null}
       </View>
 
-      <Card style={styles.stats}>
-        <Stat label="Time" value={formatDuration(summary.durationSeconds)} />
-        <Stat
-          label="Volume"
-          value={formatNumber(toDisplayWeight(summary.volumeKg, unit), 0)}
-          unit={unit}
-        />
-        <Stat label="Records" value={String(summary.records)} />
-      </Card>
+      {/* Three figures, so the row fits on one line on a narrow phone. */}
+      <Figures
+        items={[
+          { label: "Time", value: formatDuration(summary.durationSeconds) },
+          {
+            label: "Volume",
+            value: formatNumber(toDisplayWeight(summary.volumeKg, unit), 0),
+            unit,
+          },
+          { label: "Sets", value: String(summary.sets) },
+        ]}
+      />
 
-      {muscles.length > 0 ? (
-        <Card style={styles.muscles}>
-          <MuscleMap muscles={muscles} height={150} />
-          <AppText variant="label" color={Colors.muted} align="center">
-            Main work in red, helpers in a lighter shade
-          </AppText>
-        </Card>
-      ) : null}
+      {muscles.length > 0 ? <MusclesWorked muscles={muscles} /> : null}
 
-      <SectionLabel>Photos</SectionLabel>
-      <WorkoutPhotos workoutId={workout.id} />
+      <View style={styles.section}>
+        <SectionLabel>Photos</SectionLabel>
+        <WorkoutPhotos workoutId={workout.id} />
+      </View>
 
-      {workout.exercises.map((block) => {
-        const numbers = setNumbers(block.sets);
-        const weighted = block.exercise.trackingType === "weight_reps";
-        return (
-          <Card key={block.id} style={styles.block}>
-            <Pressable
-              onPress={() => router.push(`/exercises/${encodeURIComponent(block.exerciseId)}`)}
-              style={styles.blockHeader}
-              accessibilityRole="link"
-              accessibilityLabel={block.exercise.name}
-            >
-              <ExerciseImage
-                exerciseId={block.exerciseId}
-                name={block.exercise.name}
-                trackingType={block.exercise.trackingType}
-                style={styles.thumb}
-              />
-              <View style={styles.flexColumn}>
-                <AppText variant="heading" color={Colors.accent}>
-                  {block.exercise.name}
-                </AppText>
-                {block.supersetId !== null && letters.has(block.supersetId) ? (
-                  <SupersetBadge
-                    letter={letters.get(block.supersetId)!}
-                    color={supersetColor([...letters.keys()].indexOf(block.supersetId))}
-                  />
-                ) : null}
-                {block.notes ? <AppText color={Colors.muted}>{block.notes}</AppText> : null}
-              </View>
-            </Pressable>
-            {block.sets.map((set, index) => {
-              const estimate = weighted ? estimateOneRepMax(set.weightKg, set.reps) : null;
-              return (
-                <View key={set.id} style={styles.setRow}>
-                  <View style={[styles.setLabel, set.type !== "normal" && styles.setLabelSpecial]}>
-                    <AppText variant="label">{setLabel(set.type, numbers[index] ?? 0)}</AppText>
-                  </View>
-                  <AppText variant="mono" style={styles.flex}>
-                    {formatSetValue(set, block.exercise.trackingType, unit)}
-                    {set.rpe ? `  @${set.rpe}` : ""}
-                  </AppText>
-                  {recordSets.has(set.id) ? (
-                    <Trophy color={Colors.gold} size={16} strokeWidth={2.2} />
-                  ) : null}
-                  {estimate ? (
-                    <AppText variant="label" color={Colors.muted}>
-                      1RM {formatNumber(toDisplayWeight(estimate, unit))}
-                    </AppText>
+      <View>
+        {workout.exercises.map((block, blockIndex) => {
+          const numbers = setNumbers(block.sets);
+          const weighted = block.exercise.trackingType === "weight_reps";
+          return (
+            <View key={block.id} style={[styles.block, blockIndex > 0 && styles.divider]}>
+              <Pressable
+                onPress={() => router.push(`/exercises/${encodeURIComponent(block.exerciseId)}`)}
+                style={({ pressed }) => [styles.blockHeader, pressed && styles.pressed]}
+                accessibilityRole="link"
+                accessibilityLabel={block.exercise.name}
+                accessibilityHint="Opens the exercise"
+              >
+                <ExerciseImage
+                  exerciseId={block.exerciseId}
+                  name={block.exercise.name}
+                  trackingType={block.exercise.trackingType}
+                />
+                <View style={styles.flexColumn}>
+                  <AppText variant="heading">{block.exercise.name}</AppText>
+                  {block.supersetId !== null && letters.has(block.supersetId) ? (
+                    <SupersetTag letter={letters.get(block.supersetId)!} />
                   ) : null}
                 </View>
-              );
-            })}
-          </Card>
-        );
-      })}
+                <ChevronRight color={Colors.muted} size={18} strokeWidth={2} />
+              </Pressable>
+              {block.notes ? <AppText color={Colors.muted}>{block.notes}</AppText> : null}
+              <View>
+                {block.sets.map((set, index) => {
+                  const estimate = weighted ? estimateOneRepMax(set.weightKg, set.reps) : null;
+                  const label = setLabel(set.type, numbers[index] ?? 0);
+                  const value = formatSetValue(set, block.exercise.trackingType, unit);
+                  const isRecord = recordSets.has(set.id);
+                  return (
+                    <View
+                      key={set.id}
+                      style={styles.setRow}
+                      accessible
+                      accessibilityLabel={[
+                        `${SET_TYPE_NAMES[set.type]} ${set.type === "normal" ? label : ""}`.trim(),
+                        value,
+                        set.rpe ? `RPE ${set.rpe}` : null,
+                        isRecord ? "personal record" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    >
+                      <AppText variant="mono" color={Colors.muted} style={styles.setLabel}>
+                        {label}
+                      </AppText>
+                      <AppText variant="mono">{value}</AppText>
+                      {set.rpe ? (
+                        <AppText variant="mono" color={Colors.muted}>
+                          RPE {set.rpe}
+                        </AppText>
+                      ) : null}
+                      {isRecord ? <Trophy color={Colors.gold} size={15} strokeWidth={2.2} /> : null}
+                      <View style={styles.flex} />
+                      {estimate ? (
+                        <AppText variant="mono" color={Colors.muted}>
+                          1RM {formatNumber(toDisplayWeight(estimate, unit))}
+                        </AppText>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })}
+      </View>
 
-      <Button
-        label="Repeat workout"
-        icon={Repeat}
-        size="lg"
-        onPress={() => repeatWorkout(workout.id)}
-      />
-      <Button
-        label="Save as routine"
-        icon={ClipboardPlus}
-        variant="secondary"
-        onPress={saveAsRoutine}
-      />
-      <Button label="Delete workout" icon={Trash2} variant="danger" onPress={remove} />
+      <View style={styles.actions}>
+        <Button
+          label="Repeat workout"
+          icon={Repeat}
+          size="lg"
+          onPress={() => repeatWorkout(workout.id)}
+        />
+        <Button
+          label="Save as routine"
+          icon={ClipboardPlus}
+          variant="secondary"
+          onPress={saveAsRoutine}
+        />
+        <Button label="Delete workout" icon={Trash2} variant="danger" onPress={remove} />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   missing: {
-    padding: Spacing.lg,
+    padding: Spacing.gutter,
+  },
+  content: {
+    gap: Spacing.xl,
   },
   heading: {
-    gap: 4,
+    gap: Spacing.xs,
   },
-  stats: {
+  records: {
     flexDirection: "row",
-    padding: Spacing.lg,
+    alignItems: "center",
+    gap: 6,
+  },
+  section: {
     gap: Spacing.md,
   },
-  muscles: {
-    paddingVertical: Spacing.lg,
+  block: {
+    paddingVertical: Spacing.md,
     gap: Spacing.sm,
   },
-  block: {
-    overflow: "hidden",
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
   },
   blockHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    padding: Spacing.lg,
-    paddingBottom: Spacing.sm,
   },
-  thumb: {
-    width: 44,
-    height: 44,
-    borderRadius: Radii.sm,
+  pressed: {
+    opacity: 0.6,
   },
   flexColumn: {
     flex: 1,
-    gap: 4,
+    gap: 2,
   },
   setRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 9,
-    borderTopWidth: 1,
-    borderTopColor: Colors.hairline,
+    gap: Spacing.sm,
+    minHeight: 28,
   },
   setLabel: {
-    width: 28,
-    height: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceAlt,
-    borderRadius: Radii.sm,
-  },
-  setLabelSpecial: {
-    backgroundColor: Colors.goldSoft,
+    width: 22,
   },
   flex: {
     flex: 1,
+  },
+  actions: {
+    gap: Spacing.sm,
   },
 });

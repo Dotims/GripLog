@@ -1,18 +1,10 @@
 import { useRouter } from "expo-router";
-import { LogIn, UserCheck, UserPlus, Users } from "lucide-react-native";
+import { LogIn, UserCheck, UserPlus } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
-import {
-  AppText,
-  Button,
-  Card,
-  EmptyState,
-  Screen,
-  SectionLabel,
-  TextField,
-} from "@/components/ui";
+import { AppText, Button, EmptyState, Screen, SectionLabel, TextField } from "@/components/ui";
 import { Colors, Spacing } from "@/constants/theme";
 import { useSession } from "@/features/account/SessionProvider";
 import { Avatar } from "@/features/profile/Avatar";
@@ -25,11 +17,11 @@ import {
 } from "@/features/social/api";
 import { readableError } from "@/lib/api";
 
-function PersonRow({ person, isLast }: { person: PersonResult; isLast: boolean }) {
+function PersonRow({ person, isFirst }: { person: PersonResult; isFirst: boolean }) {
   const toggle = useToggleFollow();
   const workouts = person.workoutCount === 1 ? "1 workout" : `${person.workoutCount} workouts`;
   return (
-    <View style={[styles.row, !isLast && styles.divider]}>
+    <View style={[styles.row, !isFirst && styles.divider]}>
       <Avatar uri={null} initials={nameInitials(person.name)} size={44} />
       <View style={styles.flex}>
         <AppText variant="bold" numberOfLines={1}>
@@ -39,11 +31,12 @@ function PersonRow({ person, isLast }: { person: PersonResult; isLast: boolean }
           {workouts}
         </AppText>
       </View>
+      {/* Grey: a list of red buttons would leave the screen without one main action. */}
       <Button
         label={person.followedByMe ? "Following" : "Follow"}
         icon={person.followedByMe ? UserCheck : UserPlus}
         size="sm"
-        variant={person.followedByMe ? "secondary" : "primary"}
+        variant={person.followedByMe ? "ghost" : "secondary"}
         onPress={() => toggle.mutate({ id: person.id, following: person.followedByMe })}
       />
     </View>
@@ -53,11 +46,9 @@ function PersonRow({ person, isLast }: { person: PersonResult; isLast: boolean }
 function PeopleList({ people }: { people: PersonResult[] }) {
   return (
     <Animated.View entering={FadeIn.duration(200)}>
-      <Card style={styles.list}>
-        {people.map((person, index) => (
-          <PersonRow key={person.id} person={person} isLast={index === people.length - 1} />
-        ))}
-      </Card>
+      {people.map((person, index) => (
+        <PersonRow key={person.id} person={person} isFirst={index === 0} />
+      ))}
     </Animated.View>
   );
 }
@@ -75,7 +66,6 @@ export default function PeopleScreen() {
     return (
       <Screen scroll edges={[]}>
         <EmptyState
-          icon={Users}
           title="Sign in to find friends"
           message="Follow friends and see their workouts in your feed."
           action={
@@ -99,8 +89,12 @@ export default function PeopleScreen() {
 
       <SectionLabel>{searching ? "Results" : "Suggested for you"}</SectionLabel>
 
-      {shown.isLoading ? <ActivityIndicator color={Colors.accent} /> : null}
-      {shown.error ? <AppText color={Colors.error}>{readableError(shown.error)}</AppText> : null}
+      {shown.isLoading ? <ActivityIndicator color={Colors.muted} /> : null}
+      {shown.error ? (
+        <AppText color={Colors.error} accessibilityRole="alert">
+          {readableError(shown.error)}
+        </AppText>
+      ) : null}
       {shown.data?.length === 0 ? (
         <AppText color={Colors.muted}>
           {searching ? "Nobody by that name yet." : "You already follow everyone here."}
@@ -112,9 +106,6 @@ export default function PeopleScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: {
-    paddingHorizontal: Spacing.md,
-  },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -122,8 +113,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   divider: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.hairline,
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
   },
   flex: {
     flex: 1,

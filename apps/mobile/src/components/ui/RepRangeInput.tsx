@@ -50,7 +50,7 @@ export function RepRangeInput({
       accessibilityLabel={accessibilityLabel}
       value={text}
       placeholder={placeholder}
-      placeholderTextColor={Colors.faint}
+      placeholderTextColor={Colors.muted}
       selectionColor={Colors.accent}
       keyboardAppearance="dark"
       // The iOS number pad has no dash, so a range needs the punctuation keyboard.
