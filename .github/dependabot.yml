@@ -13,15 +13,7 @@ updates:
         update-types: ["minor", "patch"]
     ignore:
       # A new major of these is the next Expo SDK. That upgrade is done by hand, all of it at once.
-      - dependency-name: "expo"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "expo-*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@expo/*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "jest-expo"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "eslint-config-expo"
+      - dependency-name: "*expo*"
         update-types: ["version-update:semver-major"]
       # The SDK names one React Native and one React; anything but a patch is the SDK's call.
       - dependency-name: "react-native"
