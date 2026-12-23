@@ -22,8 +22,7 @@ url=$(output GripLog.Url)
 
 (cd "$root" && "$infra/scripts/seed-demo.sh" "$url" "$(output GripLog.SeedTokenSecret)")
 
-curl --fail --silent --show-error --retry 5 --retry-delay 3 "$url/health"
-echo
+"$infra/scripts/smoke.sh" "$url"
 echo "Live at $url"
 echo "Deploy role: $(output GripLogCi.DeployRoleArn)"
 echo "Seed role:   $(output GripLogCi.SeedRoleArn)"

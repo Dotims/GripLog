@@ -88,11 +88,7 @@ jobs:
           SEED_SECRET: ${{ steps.stack.outputs.seed_secret }}
         run: ./infra/scripts/seed-demo.sh "$URL" "$SEED_SECRET"
 
-      - name: Check that the deployment answers
+      - name: Ask the deployment what a visitor would
         env:
           URL: ${{ steps.stack.outputs.url }}
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 "$URL/health"
-          curl --fail --silent --show-error --output /dev/null "$URL/app/"
-          curl --fail --silent --show-error "$URL/public/users/alex" | jq --exit-status '.handle == "alex"'
+        run: ./infra/scripts/smoke.sh "$URL"
