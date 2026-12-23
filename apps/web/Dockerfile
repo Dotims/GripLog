@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Build from the repository root: docker build -f apps/web/Dockerfile --build-arg API_URL=<api origin> -t griplog-web .
+# Build from the repository root: docker build -f apps/web/Dockerfile -t griplog-web .
 
 FROM node:22-bookworm-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -18,24 +18,19 @@ COPY packages/core/package.json packages/core/
 # Scripts stay off: the root postinstall patches a package that only the mobile app installs.
 RUN --mount=type=cache,target=/root/.npm npm ci --workspace @griplog/web --ignore-scripts
 
+# Nothing here reads API_URL or SITE_URL: the build fits every environment.
 FROM deps AS build
 COPY packages/core packages/core
 COPY apps/web apps/web
-# The proxy rewrites and NEXT_PUBLIC_* values are fixed here, at build time.
-ARG API_URL=http://localhost:3000
-ARG SITE_URL=http://localhost:8080
-ARG NEXT_PUBLIC_DEMO_EMAIL=""
-ARG NEXT_PUBLIC_DEMO_PASSWORD=""
 RUN npm run build --workspace @griplog/web
 
-FROM base AS run
-# The same addresses at run time unless the container is started with others.
-ARG API_URL=http://localhost:3000
-ARG SITE_URL=http://localhost:8080
-ENV NODE_ENV=production PORT=8080 HOSTNAME=0.0.0.0 API_URL=$API_URL SITE_URL=$SITE_URL
+# The standalone output has no native addons, so it moves from the Debian build stage to Alpine.
+FROM node:22-alpine AS run
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0
 WORKDIR /app
-# Owned by the runtime user: regenerated pages are written next to the prebuilt ones.
-COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
+# The server never writes here, so the files stay root-owned and a read-only filesystem is fine.
+COPY --from=build /repo/apps/web/.next/standalone ./
 USER node
 EXPOSE 8080
+# API_URL and SITE_URL come from the environment the container is started in.
 CMD ["node", "apps/web/server.js"]
