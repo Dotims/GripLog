@@ -1,4 +1,5 @@
 # Only what the API and web images are built from. The rest can change without a rebuild.
+# No "!**/..." rule: with one, CDK reads every folder, node_modules included, to fingerprint an image.
 **/node_modules
 **/dist
 **/.next
@@ -7,7 +8,6 @@
 **/cdk.out
 **/.env
 **/.env.*
-!**/.env.example
 **/*.test.ts
 **/*.test.tsx
 **/*.md
