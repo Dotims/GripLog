@@ -1,7 +1,7 @@
 name: Android build
 
 # An installable APK without a build service: Expo writes the Android project and Gradle builds it.
-# Runs by hand, when something that shapes the native project changes, and on a version tag.
+# Runs by hand, when the app or something that shapes the native project changes, and on a version tag.
 # The build job has no secrets and signs with the template's public debug key: a test build,
 # which the flows job installs on an emulator and drives through the Maestro flows.
 # Only the release job, on a tag, holds the release key, signs with it and publishes the file.
@@ -14,7 +14,11 @@ on:
       - .github/workflows/android.yml
       - apps/mobile/app.json
       - apps/mobile/app.config.js
+      - apps/mobile/package.json
+      - apps/mobile/src/**
       - apps/mobile/e2e/**
+      - packages/**
+      - package-lock.json
       - patches/**
 
 permissions:
@@ -116,12 +120,15 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # Plain Android without Google's services: they keep a small runner busy for minutes after boot.
+          target: default
           profile: pixel_7
           cores: 3
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # A slow runner makes system apps miss a deadline, and the "isn't responding" dialog covers the app.
           script: |
+            adb shell settings put global hide_error_dialogs 1
             adb install griplog-*-debug-key.apk
             maestro test --format junit --output maestro-report.xml apps/mobile/e2e
 

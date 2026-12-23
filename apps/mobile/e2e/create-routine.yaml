@@ -3,6 +3,11 @@ appId: com.dotims.griplog
 ---
 - launchApp:
     clearState: true
+# The first start creates the database and loads the exercise library, slowly on a CI emulator.
+- extendedWaitUntil:
+    visible:
+      id: "start-workout"
+    timeout: 90000
 - tapOn: "Workout"
 - tapOn: "New routine"
 - tapOn:
