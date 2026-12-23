@@ -7,6 +7,7 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 ### Added
 
 - **The phone app runs in a browser.** SQLite is compiled to WebAssembly, and a demo build opens with a year of generated training: 198 workouts, a streak, records and a bench press closing in on 100 kg. A visitor on a browser that cannot run it is told so instead of watching a loading text. On a desktop screen it is shown at phone size, in a frame.
+- **The phone app on GitHub Pages**, without a server or an account: [dotims.github.io/GripLog](https://dotims.github.io/GripLog/). A service worker adds the headers SQLite needs, and a browser check has to pass before a build is published. It needs Chrome, Edge or Firefox.
 - **A demo account.** One shared account that every visitor enters with one tap and no password. The server treats it as read-only, and a nightly job puts its data back.
 - **Deployment to AWS as code** in `infra/`: the API as a container on Lambda, Postgres on RDS, the browser build on S3, CloudFront in front on one domain. One command creates everything, and GitHub Actions deploys each green push to `main` with short-lived roles.
 - **Alarms**: CloudWatch writes an e-mail when a server keeps failing, the gateway answers with server errors or the database runs low, next to the budget alarm.

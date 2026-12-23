@@ -13,3 +13,4 @@ Short records of the choices that shaped GripLog: what the situation was, what I
 | 7   | [The API runs as a container on Lambda](0007-api-as-a-container-on-lambda.md)                                        |
 | 8   | [Rate limits in three places](0008-rate-limits-in-three-places.md)                                                   |
 | 9   | [GitHub deploys with short-lived roles, not stored keys](0009-deploy-with-short-lived-roles.md)                      |
+| 10  | [The phone app is also published on a file host, without a server](0010-phone-app-on-a-file-host.md)                 |
