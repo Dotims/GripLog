@@ -1,0 +1,11 @@
+# CI only, on top of docker-compose.yml: the Lambda adapter comes from a folder the job cached,
+# so the build never asks the adapter's registry.
+services:
+  api:
+    build:
+      additional_contexts:
+        lambda-adapter: ${LAMBDA_ADAPTER_DIR:?the folder holding the lambda-adapter file}
+  web:
+    build:
+      additional_contexts:
+        lambda-adapter: ${LAMBDA_ADAPTER_DIR:?the folder holding the lambda-adapter file}
