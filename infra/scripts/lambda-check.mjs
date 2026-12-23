@@ -56,6 +56,21 @@ function start({ name, image, port }, network, emulatorFolder, environment, comm
   );
 }
 
+/** The container is up before the emulator in it listens, and a call in between is reset. */
+async function listening({ name, port }) {
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    try {
+      // Any answer will do, and this path starts nothing.
+      await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2_000) });
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) throw new Error(`${name} never listened`, { cause: error });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+}
+
 /** Both streams: the emulator writes its own lines to the second one. */
 function logs({ name }) {
   const { stdout, stderr } = spawnSync("docker", ["logs", name], { encoding: "utf8" });
@@ -144,6 +159,7 @@ try {
     },
     ["node", "--enable-source-maps", "dist/index.mjs"],
   );
+  await listening(API);
 
   const health = await invoke(API, "GET", "/health");
   expect("API: the cold start ends in a healthy answer", health.status === 200, health);
@@ -181,6 +197,7 @@ try {
     },
     ["node", "apps/web/server.js"],
   );
+  await listening(WEB);
 
   const login = await invoke(WEB, "GET", "/login");
   expect(
