@@ -1,4 +1,5 @@
 export * from "./csv";
+export * from "./demo";
 export * from "./format";
 export * from "./goals";
 export * from "./hevy";
