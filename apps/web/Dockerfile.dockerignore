@@ -1,0 +1,19 @@
+# Nothing enters the build context except what the web image is made from.
+*
+!package.json
+!package-lock.json
+!apps/*/package.json
+!packages/*/package.json
+!packages/core
+!apps/web
+
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+apps/web/next-env.d.ts
+apps/web/test-results
+apps/web/playwright-report
+apps/web/blob-report
