@@ -8,7 +8,7 @@ const schema = z.object({
   /** Browser origins allowed to call the API with cookies, comma separated. */
   CORS_ORIGINS: z
     .string()
-    .default("http://localhost:5173")
+    .default("http://localhost:3001")
     .transform((value) => value.split(",").map((origin) => origin.trim())),
   /** Connections one server process may hold; keep it small where many instances run. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
