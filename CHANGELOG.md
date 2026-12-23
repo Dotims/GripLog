@@ -17,6 +17,7 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 - **A training overview** on the dashboard's home: this week against the last one, the streak, a map of training days and the best lifts.
 - **Progress charts with axes**, a reading under the pointer or the arrow keys, and marks on the sessions that set a record.
 - **Lighthouse budgets in CI** for the landing page, sign-in and a public profile.
+- **Storybook for the web components**, with a CI check that every story renders and passes axe.
 - **Decision records** in `docs/decisions/`.
 
 ### Changed

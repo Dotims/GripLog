@@ -125,6 +125,7 @@ The training rules (1RM estimates, progression, records, goals), the Hevy parser
 - Jest and React Native Testing Library cover the repositories (real migrations on sql.js), the Zustand stores, the sync engine and components.
 - Maestro flows in `apps/mobile/e2e` log a workout and create a routine.
 - The web app has component tests (Vitest, Testing Library) and a Playwright suite that runs the production build against a real API and database, with axe checks for WCAG 2.2 AA at desktop and phone widths.
+- The web components have Storybook stories with fixed data: the feed card, the sets table, the chart, the heat map, best lifts, and the loading, empty and error states. CI builds Storybook and opens every story in a browser, where it has to render without an error and pass the same axe rules.
 - A Lighthouse workflow loads the landing page, the sign-in page and a public profile of a seeded production build three times each, as a phone on slow 4G. It fails under 100 for accessibility or 75 for performance, on a largest paint after 2.5 s or a layout shift over 0.1. Measured on the GitHub runner on 23 December 2026: performance 99, 100 and 100, accessibility 100 on all three, largest paint within 0.92 s, no layout shift.
 - GitHub Actions runs format, lint, typecheck and every test suite on each push and pull request.
 - A second CI job builds the container images of the API and the web app with `docker compose`, signs up and reads through the running containers. Then it runs the same images under the AWS Lambda runtime emulator, on a read-only filesystem, and sends them the events API Gateway sends. The images that get deployed are the images that were tested, in the way they will run.
@@ -150,16 +151,16 @@ The choices behind this and the rest of the project are written down as short [d
 
 ## Tech stack
 
-| Area       | Stack                                                                                                                                           |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mobile     | Expo SDK 57, React Native 0.86, React 19.2 with the React Compiler, Expo Router (typed routes), Reanimated 4, Gesture Handler, react-native-svg |
-| Local data | expo-sqlite, Drizzle ORM and migrations, expo-secure-store                                                                                      |
-| State      | Zustand, React Context, TanStack Query                                                                                                          |
-| API        | Hono, Better Auth, Drizzle on PostgreSQL 17, zod, GraphQL Yoga, Pothos, DataLoader                                                              |
-| Web        | Next.js 16 (App Router, Server Components, cached public pages), React 19, Tailwind CSS 4, TanStack Query                                       |
-| AI coach   | Model Context Protocol TypeScript SDK                                                                                                           |
-| Cloud      | AWS CDK (TypeScript): Lambda containers, API Gateway, CloudFront, S3, RDS, Secrets Manager; Docker; GitHub Actions with OIDC                    |
-| Quality    | TypeScript strict, ESLint, Prettier, Vitest, Jest, Testing Library, Playwright with axe, Maestro, GitHub Actions, Dependabot, CodeQL            |
+| Area       | Stack                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile     | Expo SDK 57, React Native 0.86, React 19.2 with the React Compiler, Expo Router (typed routes), Reanimated 4, Gesture Handler, react-native-svg             |
+| Local data | expo-sqlite, Drizzle ORM and migrations, expo-secure-store                                                                                                  |
+| State      | Zustand, React Context, TanStack Query                                                                                                                      |
+| API        | Hono, Better Auth, Drizzle on PostgreSQL 17, zod, GraphQL Yoga, Pothos, DataLoader                                                                          |
+| Web        | Next.js 16 (App Router, Server Components, cached public pages), React 19, Tailwind CSS 4, TanStack Query                                                   |
+| AI coach   | Model Context Protocol TypeScript SDK                                                                                                                       |
+| Cloud      | AWS CDK (TypeScript): Lambda containers, API Gateway, CloudFront, S3, RDS, Secrets Manager; Docker; GitHub Actions with OIDC                                |
+| Quality    | TypeScript strict, ESLint, Prettier, Vitest, Jest, Testing Library, Playwright with axe, Storybook, Lighthouse, Maestro, GitHub Actions, Dependabot, CodeQL |
 
 ## Repository layout
 
@@ -214,6 +215,7 @@ The app works without the API; an account only adds sync and the social feed. To
 
 ```bash
 npm run dev -w @griplog/web     # http://localhost:3001, forwards /api/auth, /graphql, /sync and /public to the API
+npm run storybook -w @griplog/web   # the components on their own, on http://localhost:6006
 ```
 
 Three parts. Signed out, `/` is a landing page: what the project is, how it is built, and the phone app itself running in a frame once the visitor starts it. The demo button on it opens the shared read-only account.
