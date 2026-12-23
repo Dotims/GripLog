@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root: docker build -f apps/api/Dockerfile -t griplog-api .
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /repo
 # npm ci checks the lockfile against every workspace, so all manifests are needed, not their code.
 COPY package.json package-lock.json ./
@@ -18,7 +18,7 @@ COPY packages/catalogue packages/catalogue
 COPY apps/api apps/api
 RUN npm run build --workspace @griplog/api
 
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 # Unused outside AWS Lambda; there it turns Lambda events into HTTP requests for the server below.
 COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
 ENV NODE_ENV=production \
