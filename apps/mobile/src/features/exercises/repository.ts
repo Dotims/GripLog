@@ -1,6 +1,6 @@
 import type { CatalogueExercise } from "@griplog/catalogue";
 import type { SetType, TrackingType } from "@griplog/core";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 
 import { insertMany } from "@/db/bulk";
 import { newId, nowIso } from "@/db/ids";
@@ -136,6 +136,42 @@ export function exerciseHistoryQuery(db: Db, exerciseId: string) {
 }
 
 export type ExerciseHistoryRow = Awaited<ReturnType<typeof exerciseHistoryQuery>>[number];
+
+/** The sets of every exercise's latest sessions, oldest workout first: what the list's trend lines draw. */
+export function exerciseTrendQuery(db: Db, sessions: number) {
+  const recent = db
+    .select({
+      id: workoutExercises.id,
+      exerciseId: workoutExercises.exerciseId,
+      workoutId: workoutExercises.workoutId,
+      startedAt: workouts.startedAt,
+      // 1 is the newest workout with this exercise.
+      recency:
+        sql<number>`row_number() over (partition by ${workoutExercises.exerciseId} order by ${workouts.startedAt} desc)`.as(
+          "recency",
+        ),
+    })
+    .from(workoutExercises)
+    .innerJoin(workouts, eq(workouts.id, workoutExercises.workoutId))
+    .where(isNull(workouts.deletedAt))
+    .as("recent");
+
+  return db
+    .select({
+      exerciseId: recent.exerciseId,
+      trackingType: exercises.trackingType,
+      workoutId: recent.workoutId,
+      type: sets.type,
+      weightKg: sets.weightKg,
+      reps: sets.reps,
+      durationSeconds: sets.durationSeconds,
+    })
+    .from(recent)
+    .innerJoin(sets, eq(sets.workoutExerciseId, recent.id))
+    .innerJoin(exercises, eq(exercises.id, recent.exerciseId))
+    .where(lte(recent.recency, sessions))
+    .orderBy(asc(recent.startedAt), asc(sets.position));
+}
 
 export type PreviousSet = {
   type: SetType;
