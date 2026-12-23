@@ -5,6 +5,7 @@ import { AppText } from "@/components/ui";
 import { Colors, Spacing } from "@/constants/theme";
 import { IS_DEMO_BUILD } from "@/features/demo/seed-demo";
 
+import { canRunDatabase } from "./browser-support";
 import { prepareDatabase } from "./prepare";
 import type { Db } from "./types";
 
@@ -47,7 +48,21 @@ function Preparing() {
   );
 }
 
+/** Said up front: without this the page would sit on its loading text for good. */
+function UnsupportedBrowser() {
+  return (
+    <View style={styles.error}>
+      <AppText variant="title">This browser cannot run the preview</AppText>
+      <AppText color={Colors.muted}>
+        GripLog keeps its data in SQLite, here inside the browser. That works in Chrome, Edge and
+        Firefox. Safari, and every browser on an iPhone or iPad, cannot run it yet.
+      </AppText>
+    </View>
+  );
+}
+
 export function DatabaseProvider({ children }: { children: ReactNode }) {
+  if (Platform.OS === "web" && !canRunDatabase()) return <UnsupportedBrowser />;
   return (
     <DatabaseErrorBoundary>
       <Suspense fallback={<Preparing />}>
