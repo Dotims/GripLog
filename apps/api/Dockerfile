@@ -18,9 +18,12 @@ COPY packages/catalogue packages/catalogue
 COPY apps/api apps/api
 RUN npm run build --workspace @griplog/api
 
+# A stage of its own, so a build can take the file from a folder: --build-context lambda-adapter=<folder>
+FROM public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 AS lambda-adapter
+
 FROM node:22-alpine AS runtime
 # Unused outside AWS Lambda; there it turns Lambda events into HTTP requests for the server below.
-COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
+COPY --from=lambda-adapter /lambda-adapter /opt/extensions/lambda-adapter
 ENV NODE_ENV=production \
     PORT=8080 \
     MIGRATIONS_DIR=/app/drizzle \
