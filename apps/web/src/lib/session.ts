@@ -3,7 +3,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 
-import { API_URL, sessionCookieHeader } from "./api";
+import { sessionCookieHeader } from "./api";
+import { apiUrl } from "./env";
 
 export type SessionUser = { name: string };
 
@@ -19,7 +20,7 @@ export const getSession = cache(async (): Promise<SessionState> => {
   const cookie = await requestCookie();
   if (!cookie) return { status: "signed-out" };
   try {
-    const response = await fetch(`${API_URL}/api/auth/get-session`, {
+    const response = await fetch(`${apiUrl()}/api/auth/get-session`, {
       headers: { cookie },
       cache: "no-store",
     });

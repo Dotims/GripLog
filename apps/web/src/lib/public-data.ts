@@ -10,7 +10,7 @@ import {
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
-import { API_URL } from "./api";
+import { apiUrl } from "./env";
 
 /** Fails handle and id validation, so the build prerenders a 404 without calling the API. */
 export const BUILD_PLACEHOLDER = "__build__";
@@ -21,7 +21,7 @@ export const athleteTag = (handle: string) => `athlete:${handle}`;
 export const MISSING_WORKOUT_TAG = "workout:missing";
 
 async function publicJson(path: string): Promise<unknown> {
-  const response = await fetch(`${API_URL}${path}`);
+  const response = await fetch(`${apiUrl()}${path}`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`);
   return response.json();

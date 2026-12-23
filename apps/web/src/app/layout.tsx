@@ -2,20 +2,24 @@ import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
 import type { ReactNode } from "react";
 
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { siteUrl } from "@/lib/env";
+import { SITE_NAME } from "@/lib/site";
 import { theme } from "@/lib/theme";
 
 import "./globals.css";
 
 const onest = Onest({ subsets: ["latin"], display: "swap", variable: "--font-onest" });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
-  description:
-    "Workout log with progress charts, a feed of your friends' sessions and public training pages.",
-  applicationName: SITE_NAME,
-};
+/** A function, so the address in absolute links is the one the running server was given. */
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+    description:
+      "Workout log with progress charts, a feed of your friends' sessions and public training pages.",
+    applicationName: SITE_NAME,
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: theme.background,

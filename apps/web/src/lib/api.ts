@@ -1,7 +1,6 @@
 import "server-only";
 
-/** Server requests read this at start-up; the rewrites in next.config.ts read it at build time. */
-export const API_URL = (process.env.API_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+import { apiUrl } from "./env";
 
 const SESSION_COOKIE = /^(__Secure-|__Host-)?better-auth\./;
 
@@ -22,7 +21,7 @@ export async function serverGraphql<TData>(
   query: string,
   variables?: Record<string, unknown>,
 ): Promise<GraphqlResult<TData>> {
-  const response = await fetch(`${API_URL}/graphql`, {
+  const response = await fetch(`${apiUrl()}/graphql`, {
     method: "POST",
     headers: { "Content-Type": "application/json", cookie },
     body: JSON.stringify({ query, variables }),
