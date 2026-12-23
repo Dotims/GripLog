@@ -1,44 +1,61 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth";
 import { safeRedirectPath } from "@/lib/redirect";
 
 import { buttonGhost, buttonPrimary, buttonSecondary, input, pageTitle } from "./ui";
 
-type Demo = { email: string; password: string };
+type Outcome = { error: { message?: string } | null; demoMissing?: boolean };
 
-const DEMO: Demo | null =
-  process.env.NEXT_PUBLIC_DEMO_EMAIL && process.env.NEXT_PUBLIC_DEMO_PASSWORD
-    ? {
-        email: process.env.NEXT_PUBLIC_DEMO_EMAIL,
-        password: process.env.NEXT_PUBLIC_DEMO_PASSWORD,
-      }
-    : null;
+/** No credentials: the API starts a one-day session on its shared read-only account, if it has one. */
+async function startDemo(): Promise<Outcome> {
+  // An empty JSON object on purpose: the API refuses any other body as a login-CSRF guard.
+  const response = await fetch("/api/auth/sign-in/demo", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (response.ok) return { error: null };
+  if (response.status !== 404) return { error: { message: "The demo did not start. Try again." } };
+  return {
+    error: { message: "This server has no demo account. Create an account instead." },
+    demoMissing: true,
+  };
+}
 
 const field = "mb-4 grid grid-cols-1 gap-2";
 const label = "text-sm font-medium text-muted";
 
-export function LoginForm({ demo = DEMO }: { demo?: Demo | null }) {
+export function LoginForm() {
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [demoMissing, setDemoMissing] = useState(false);
   const nameId = useId();
   const emailId = useId();
   const passwordId = useId();
   const errorId = useId();
+  const modeToggle = useRef<HTMLButtonElement>(null);
 
-  const run = async (request: () => Promise<{ error: { message?: string } | null }>) => {
+  // The demo button is removed while it holds focus, so focus moves on to its neighbour.
+  useEffect(() => {
+    if (demoMissing) modeToggle.current?.focus();
+  }, [demoMissing]);
+
+  const run = async (request: () => Promise<Outcome>) => {
     setPending(true);
     setError(null);
     try {
       const result = await request();
       if (result.error) {
         setError(result.error.message ?? "That did not work. Try again.");
+        if (result.demoMissing) setDemoMissing(true);
         setPending(false);
         return;
       }
@@ -116,17 +133,18 @@ export function LoginForm({ demo = DEMO }: { demo?: Demo | null }) {
         <button type="submit" className={buttonPrimary} disabled={pending}>
           {mode === "signIn" ? "Sign in" : "Create account"}
         </button>
-        {demo ? (
+        {demoMissing ? null : (
           <button
             type="button"
             className={buttonSecondary}
             disabled={pending}
-            onClick={() => void run(() => authClient.signIn.email(demo))}
+            onClick={() => void run(startDemo)}
           >
             Try the demo
           </button>
-        ) : null}
+        )}
         <button
+          ref={modeToggle}
           type="button"
           className={buttonGhost}
           disabled={pending}

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { serverGraphql } from "@/lib/api";
 import { athleteTag, MISSING_WORKOUT_TAG, profileTag } from "@/lib/public-data";
+import { READ_ONLY, READ_ONLY_MESSAGE } from "@/lib/read-only";
 import { requestCookie } from "@/lib/session";
 import { readSettingsForm, validateSettings, type SettingsState } from "@/lib/settings";
 
@@ -45,6 +46,7 @@ export async function savePublicProfile(
   );
   if (!result.ok) {
     if (result.status === 401) redirect("/login");
+    if (result.code === READ_ONLY) return failure(READ_ONLY_MESSAGE);
     return result.code && FIELD_ERRORS.has(result.code)
       ? failure(result.message, "handle")
       : failure("The settings could not be saved. Try again.");
