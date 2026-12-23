@@ -16,20 +16,21 @@ flowchart LR
 
 ## What it creates
 
-| Part                     | Service                                | Notes                                                                                                                                                                                               |
-| ------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API                      | Lambda, from `apps/api/Dockerfile`     | The same image `docker compose up` runs. The [Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) passes requests to the Hono server, so the server has no Lambda-specific code. |
-| Web dashboard            | Lambda, from `apps/web/Dockerfile`     | Left out while that file does not exist; the bare domain then redirects to the phone app.                                                                                                           |
-| Database                 | RDS Postgres 17, `db.t4g.micro`, 20 GB | In a private network with no route to the internet. Encrypted, 7 days of backups, a final snapshot if the stack is deleted.                                                                         |
-| Phone app in the browser | S3 + CloudFront                        | The Expo web build under `/app/`. The bucket is private; only CloudFront reads it.                                                                                                                  |
-| Front door               | CloudFront + API Gateway (HTTP API)    | One domain for everything, so the browser never makes a cross-site request.                                                                                                                         |
-| Secrets                  | Secrets Manager                        | The auth secret, the database password, the header that proves a request came through CloudFront, and the token of the demo seeder. All generated; none is ever in the repository or in GitHub.     |
-| Budget alarm             | AWS Budgets                            | Optional. An email when 80% of a monthly amount is spent, and when the month is forecast to go over it. Counted before credits, so free credits cannot hide a runaway cost.                         |
-| Deploy access            | IAM roles for GitHub OIDC              | No AWS keys are stored in GitHub. See [Access from GitHub](#access-from-github).                                                                                                                    |
+| Part                     | Service                                | Notes                                                                                                                                                                                                         |
+| ------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API                      | Lambda, from `apps/api/Dockerfile`     | The same image `docker compose up` runs. The [Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) passes requests to the Hono server, so the server has no Lambda-specific code.           |
+| Web app                  | Lambda, from `apps/web/Dockerfile`     | The Next.js server in its standalone form, behind the same adapter. It renders pages and calls the API through CloudFront, like a browser would.                                                              |
+| Database                 | RDS Postgres 17, `db.t4g.micro`, 20 GB | In a private network with no route to the internet. Encrypted, 7 days of backups, a final snapshot if the stack is deleted.                                                                                   |
+| Phone app in the browser | S3 + CloudFront                        | The Expo web build under `/app/`. The bucket is private; only CloudFront reads it.                                                                                                                            |
+| Front door               | CloudFront + API Gateway (HTTP API)    | One domain for everything, so the browser never makes a cross-site request.                                                                                                                                   |
+| Secrets                  | Secrets Manager                        | The auth secret, the database password, the header that proves a request came through CloudFront, and the token of the demo seeder. All generated; none is ever in the repository or in GitHub.               |
+| Fault alarms             | CloudWatch + SNS                       | Optional. An email when a server crashes or times out repeatedly, when AWS refuses to start another copy, when the gateway answers with server errors, and when the database runs low on disk or connections. |
+| Budget alarm             | AWS Budgets                            | Optional. An email when 80% of a monthly amount is spent, and when the month is forecast to go over it. Counted before credits, so free credits cannot hide a runaway cost.                                   |
+| Deploy access            | IAM roles for GitHub OIDC              | No AWS keys are stored in GitHub. See [Access from GitHub](#access-from-github).                                                                                                                              |
 
 ### What protects it
 
-- Requests that did not come through CloudFront are refused: CloudFront adds a secret header and the servers check it.
+- The API refuses requests that did not come through CloudFront: CloudFront adds a secret header and the API checks it. The web app serves the same public pages either way, and its own calls to the API go through CloudFront.
 - API Gateway throttles the whole API to 25 requests a second, and sign-in and sign-up to 5.
 - The API has its own limits per address and per account, and Better Auth counts sign-in attempts in the database, so the count holds across every running copy.
 - The demo account is read-only on the server. Only the seeder, which holds a token from Secrets Manager, can write to it.
@@ -87,16 +88,16 @@ Until the two variables are set, both workflows skip themselves, so a fork is ne
 
 Passed as CDK context, for example `npx cdk deploy GripLog -c web=false`.
 
-| Option              | Default                                  | Meaning                                                             |
-| ------------------- | ---------------------------------------- | ------------------------------------------------------------------- |
-| `alertEmail`        | none                                     | Where the budget alarm writes. Without it there is no alarm.        |
-| `monthlyBudgetUsd`  | `25`                                     | The amount the alarm watches.                                       |
-| `region`            | `eu-central-1`                           | Where everything lives.                                             |
-| `web`               | `true` once `apps/web/Dockerfile` exists | `false` leaves the dashboard out.                                   |
-| `databaseUrlSecret` | none                                     | Name of a Secrets Manager secret holding a Postgres URL. See below. |
-| `maxApiInstances`   | none                                     | Upper limit on copies of the API running at once.                   |
-| `repository`        | `Dotims/GripLog`                         | The GitHub repository allowed to deploy. Change it in a fork.       |
-| `environment`       | `production`                             | The GitHub environment whose job may take the deploy role.          |
+| Option              | Default          | Meaning                                                                          |
+| ------------------- | ---------------- | -------------------------------------------------------------------------------- |
+| `alertEmail`        | none             | Where the budget and fault alarms write. Without it there are none.              |
+| `monthlyBudgetUsd`  | `25`             | The amount the alarm watches.                                                    |
+| `region`            | `eu-central-1`   | Where everything lives.                                                          |
+| `web`               | `true`           | `false` leaves the web app out; the bare domain then redirects to the phone app. |
+| `databaseUrlSecret` | none             | Name of a Secrets Manager secret holding a Postgres URL. See below.              |
+| `maxApiInstances`   | none             | Upper limit on copies of the API running at once.                                |
+| `repository`        | `Dotims/GripLog` | The GitHub repository allowed to deploy. Change it in a fork.                    |
+| `environment`       | `production`     | The GitHub environment whose job may take the deploy role.                       |
 
 ### A database kept elsewhere
 
@@ -126,7 +127,7 @@ One thing to know before using this in an account that holds anything else: by d
 ```bash
 npm run diff      # what a deploy would change
 npm test          # the templates are checked by unit tests, without an AWS account
-node scripts/lambda-check.mjs   # the API image under the Lambda runtime emulator; needs `docker compose up`
+node scripts/lambda-check.mjs   # both images under the Lambda runtime emulator; needs `docker compose up --build`
 aws logs tail /aws/lambda/<function name> --follow
 ```
 

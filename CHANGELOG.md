@@ -6,15 +6,18 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 
 ### Added
 
-- **The phone app runs in a browser.** SQLite is compiled to WebAssembly, and a demo build opens with a year of generated training: 198 workouts, a streak, records and a bench press closing in on 100 kg. A visitor on a browser that cannot run it is told so instead of watching a loading text.
+- **The phone app runs in a browser.** SQLite is compiled to WebAssembly, and a demo build opens with a year of generated training: 198 workouts, a streak, records and a bench press closing in on 100 kg. A visitor on a browser that cannot run it is told so instead of watching a loading text. On a desktop screen it is shown at phone size, in a frame.
 - **A demo account.** One shared account that every visitor enters with one tap and no password. The server treats it as read-only, and a nightly job puts its data back.
 - **Deployment to AWS as code** in `infra/`: the API as a container on Lambda, Postgres on RDS, the browser build on S3, CloudFront in front on one domain. One command creates everything, and GitHub Actions deploys each green push to `main` with short-lived roles.
+- **Alarms**: CloudWatch writes an e-mail when a server keeps failing, the gateway answers with server errors or the database runs low, next to the budget alarm.
 - **The API as a container.** `docker compose up --build` runs it next to Postgres from the image that is deployed.
-- **An Android APK built in CI** with Gradle, attached to tagged releases.
+- **An Android APK built in CI** with Gradle. A version tag signs it with a private key and attaches it to the release.
+- **Public pages on the web**: a profile at `/u/<handle>` and a workout at `/w/<id>`, rendered on the server, private until the owner publishes them.
 - **Decision records** in `docs/decisions/`.
 
 ### Changed
 
+- The web app is rewritten in Next.js with Tailwind: the dashboard as before, plus server-rendered public pages, component tests and a Playwright suite with accessibility checks.
 - Demo athletes have half a year of history instead of a few sessions, so their public pages and the Friends feed look lived in.
 - Sync keeps reading from an account that takes no uploads, and says that what you log stays on the device.
 - The app's API address may be a path, so one browser build works behind any domain.
@@ -24,10 +27,12 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 
 - Rate limits at the gateway, in the server per address and per account, and for sign-in attempts in the database, shared by every running copy.
 - GraphQL limits on depth, cost and aliases; request size limits; a daily cap on new accounts.
-- Security headers on every response, and a server that answers only through its CDN when deployed.
+- Security headers on every response, and an API that answers only through its CDN when deployed.
 - Migrations take a lock, so several servers starting at once queue instead of racing.
 - Dependabot, CodeQL and a security policy.
-- CI runs the API image under the AWS Lambda runtime emulator on a read-only filesystem before anything is deployed.
+- CI runs the API and web images under the AWS Lambda runtime emulator on a read-only filesystem before anything is deployed.
+- The demo account cannot follow anyone and finds only the seeded athletes, so one visitor cannot put a stranger's content in front of the next.
+- Each AWS role trusts one workflow file on `main`, not the repository.
 
 ### Fixed
 
