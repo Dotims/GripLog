@@ -11,7 +11,23 @@ updates:
         patterns: ["expo", "expo-*", "@expo/*", "react-native", "react-native-*", "jest-expo"]
       minor-and-patch:
         update-types: ["minor", "patch"]
+  # The infrastructure code installs on its own, outside the workspaces.
+  - package-ecosystem: npm
+    directory: /infra
+    schedule:
+      interval: weekly
+    groups:
+      cdk:
+        patterns: ["aws-cdk", "aws-cdk-lib", "constructs"]
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly
+  # Actions are pinned to a commit; this moves the pin and the version comment next to it.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

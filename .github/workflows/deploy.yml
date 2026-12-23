@@ -1,0 +1,92 @@
+name: Deploy
+
+# Called by CI after a green run on main, or started by hand.
+# Needs two repository variables: AWS_DEPLOY_ROLE_ARN and AWS_SEED_ROLE_ARN (outputs of the
+# GripLogCi stack, see infra/README.md). No AWS keys are stored: the job proves who it is with a
+# token GitHub signs for it, and AWS answers with credentials that last an hour.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One deploy at a time, and a running one is never cut off half way.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-central-1
+
+jobs:
+  deploy:
+    name: Deploy to AWS
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: ${{ steps.stack.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Builds both container images, pushes them and updates everything the stack describes.
+      - name: Deploy the infrastructure and the servers
+        id: stack
+        working-directory: infra
+        run: |
+          npm ci
+          npx cdk deploy GripLog --require-approval never --outputs-file outputs.json
+          {
+            echo "url=$(jq --raw-output .GripLog.Url outputs.json)"
+            echo "bucket=$(jq --raw-output .GripLog.StaticBucket outputs.json)"
+            echo "distribution=$(jq --raw-output .GripLog.DistributionId outputs.json)"
+            echo "seed_secret=$(jq --raw-output .GripLog.SeedTokenSecret outputs.json)"
+          } >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+
+      - name: Build the phone app for the browser
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_DEMO: "1"
+          # A path, so the build asks the site it is served from and works behind any domain.
+          EXPO_PUBLIC_API_URL: /
+          EXPO_BASE_URL: /app
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Publish it
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+          DISTRIBUTION: ${{ steps.stack.outputs.distribution }}
+        run: ./infra/scripts/publish-app.sh apps/mobile/dist "$BUCKET" "$DISTRIBUTION"
+
+      - name: Refresh the demo data
+        env:
+          URL: ${{ steps.stack.outputs.url }}
+          SEED_SECRET: ${{ steps.stack.outputs.seed_secret }}
+        run: ./infra/scripts/seed-demo.sh "$URL" "$SEED_SECRET"
+
+      - name: Check that the deployment answers
+        env:
+          URL: ${{ steps.stack.outputs.url }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 "$URL/health"
+          curl --fail --silent --show-error --output /dev/null "$URL/app/"
+          curl --fail --silent --show-error "$URL/public/users/alex" | jq --exit-status '.handle == "alex"'

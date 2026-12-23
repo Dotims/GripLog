@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # Work branches too, so a change is checked before anyone thinks of merging it.
+    branches: [main, "feat/**", "fix/**", "design/**", "chore/**"]
   pull_request:
 
 # A newer push to the same branch cancels the run that is still going.
@@ -10,11 +11,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   checks:
     name: Format, lint, typecheck, test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     # A throwaway Postgres for the API integration tests.
     services:
@@ -36,12 +40,15 @@ jobs:
       TEST_DATABASE_URL: postgres://griplog:griplog@localhost:5432/griplog_test
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
 
       - run: npm ci
 
@@ -52,3 +59,50 @@ jobs:
       - run: npm run typecheck
 
       - run: npm test
+
+      # The infrastructure code installs on its own; its tests build the CloudFormation templates.
+      - name: Infrastructure code, the same four checks
+        working-directory: infra
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+
+  container:
+    name: API image builds and boots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The same file a developer runs: Postgres plus the API built from its Dockerfile.
+      - name: Build and start the stack
+        run: docker compose up --build --detach --wait --wait-timeout 180
+
+      - name: Sign up and read through the running container
+        run: |
+          set -euo pipefail
+          api=http://127.0.0.1:3000
+          curl --fail --silent --show-error "$api/health"
+          token=$(curl --fail --silent --show-error --include "$api/api/auth/sign-up/email" \
+            --header "Content-Type: application/json" \
+            --data '{"email":"ci@example.com","password":"ci-container-check","name":"CI"}' \
+            | tr -d '\r' | awk 'tolower($1) == "set-auth-token:" { print $2 }')
+          test -n "$token"
+          curl --fail --silent --show-error "$api/sync/pull" --header "Authorization: Bearer $token" \
+            | jq --exit-status '.hasMore == false'
+
+      - name: Logs of the API, when something failed
+        if: failure()
+        run: docker compose logs api
+
+  deploy:
+    name: Deploy
+    needs: [checks, container]
+    # Only what reached main goes out, and only once the repository knows the role to deploy with.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml

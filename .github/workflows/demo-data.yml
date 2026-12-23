@@ -1,0 +1,47 @@
+name: Demo data
+
+# The demo account's history is anchored to today, and visitors leave likes behind.
+# Once a day everything is put back: this week's sessions appear, what visitors changed goes.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: demo-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh the demo data
+    if: vars.AWS_SEED_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # A smaller role than the deploy one: it can read the stack's outputs and the seed token.
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_SEED_ROLE_ARN }}
+          aws-region: eu-central-1
+
+      - run: npm ci
+
+      - name: Seed through the public API
+        run: |
+          set -euo pipefail
+          output() {
+            aws cloudformation describe-stacks --stack-name GripLog \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          ./infra/scripts/seed-demo.sh "$(output Url)" "$(output SeedTokenSecret)"
