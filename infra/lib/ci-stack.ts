@@ -13,8 +13,8 @@ export interface CiStackProps extends StackProps {
   /** GitHub environment the deploy job runs in; only that job can take the role. */
   environment: string;
   bucket: s3.IBucket;
-  /** Folder of the bucket the phone app's browser build is published to. */
-  appPrefix: string;
+  /** Folders of the bucket the browser builds are published to. */
+  folders: string[];
   distribution: cloudfront.IDistribution;
   seedToken: secretsmanager.ISecret;
   /** Name of the stack whose outputs say where the deployment lives. */
@@ -67,18 +67,18 @@ export class CiStack extends Stack {
         ],
       }),
     );
-    // Publishing the phone app's browser build: its own folder of the bucket and nothing else.
+    // Publishing the browser builds: their own folders of the bucket and nothing else.
     deploy.addToPolicy(
       new iam.PolicyStatement({
         actions: ["s3:ListBucket"],
         resources: [props.bucket.bucketArn],
-        conditions: { StringLike: { "s3:prefix": [`${props.appPrefix}/*`] } },
+        conditions: { StringLike: { "s3:prefix": props.folders.map((folder) => `${folder}/*`) } },
       }),
     );
     deploy.addToPolicy(
       new iam.PolicyStatement({
         actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-        resources: [props.bucket.arnForObjects(`${props.appPrefix}/*`)],
+        resources: props.folders.map((folder) => props.bucket.arnForObjects(`${folder}/*`)),
       }),
     );
     props.distribution.grantCreateInvalidation(deploy);

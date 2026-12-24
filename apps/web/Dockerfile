@@ -24,6 +24,10 @@ COPY packages/core packages/core
 COPY apps/web apps/web
 RUN npm run build --workspace @griplog/web
 
+# The browser's files alone, for a CDN to serve: docker build --target static --output <folder>
+FROM scratch AS static
+COPY --from=build /repo/apps/web/.next/static /
+
 # A stage of its own, so a build can take the file from a folder: --build-context lambda-adapter=<folder>
 FROM public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 AS lambda-adapter
 

@@ -5,7 +5,7 @@ import { App, Tags } from "aws-cdk-lib";
 import { resolve } from "node:path";
 
 import { CiStack } from "../lib/ci-stack";
-import { APP_PREFIX } from "../lib/edge";
+import { APP_PREFIX, WEB_STATIC_PREFIX } from "../lib/edge";
 import { GripLogStack } from "../lib/griplog-stack";
 
 const app = new App();
@@ -34,7 +34,7 @@ new CiStack(app, "GripLogCi", {
   repository: context("repository") ?? "Dotims/GripLog",
   environment: context("environment") ?? "production",
   bucket: main.edge.bucket,
-  appPrefix: APP_PREFIX,
+  folders: [APP_PREFIX, WEB_STATIC_PREFIX],
   distribution: main.edge.distribution,
   seedToken: main.seedToken,
   mainStackName: main.stackName,

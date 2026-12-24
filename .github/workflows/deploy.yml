@@ -65,6 +65,12 @@ jobs:
             echo "seed_secret=$(jq --raw-output .GripLog.SeedTokenSecret outputs.json)"
           } >> "$GITHUB_OUTPUT"
 
+      # From the layers the step above has just built, so the names match what the server asks for.
+      - name: Publish the dashboard's browser files
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+        run: ./infra/scripts/publish-web.sh "$BUCKET"
+
       - run: npm ci
 
       - name: Build the phone app for the browser

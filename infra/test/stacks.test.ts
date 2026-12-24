@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { CiStack } from "../lib/ci-stack";
-import { APP_PREFIX } from "../lib/edge";
+import { APP_PREFIX, WEB_STATIC_PREFIX } from "../lib/edge";
 import { GripLogStack, type GripLogStackProps } from "../lib/griplog-stack";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -19,7 +19,7 @@ function synth(options: Partial<GripLogStackProps> = {}) {
     repository: "octo/griplog",
     environment: "production",
     bucket: main.edge.bucket,
-    appPrefix: APP_PREFIX,
+    folders: [APP_PREFIX, WEB_STATIC_PREFIX],
     distribution: main.edge.distribution,
     seedToken: main.seedToken,
     mainStackName: main.stackName,
@@ -46,6 +46,11 @@ function distribution(template: Template) {
     }[],
     fallback: config.DefaultCacheBehavior as Behavior,
     behaviors: config.CacheBehaviors as Behavior[],
+    groups: (config.OriginGroups?.Items ?? []) as {
+      Id: string;
+      FailoverCriteria: { StatusCodes: { Items: number[] } };
+      Members: { Items: { OriginId: string }[] };
+    }[],
   };
 }
 /** The managed policy that turns caching off. */
@@ -240,6 +245,21 @@ describe("the CDN", () => {
     withWeb.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: "$default" });
   });
 
+  it("takes the dashboard's build files from the bucket, and from the server when one is missing", () => {
+    const edge = distribution(synth({ web: true }).main);
+    const target = (path: string) =>
+      edge.behaviors.find((behavior) => behavior.PathPattern === path)!.TargetOriginId;
+    // The same place gets another id inside a group, so places are compared by their address.
+    const address = (id: string) => edge.origins.find(({ Id }) => Id === id)!.DomainName;
+    const group = edge.groups.find(({ Id }) => Id === target("/_next/static/*"))!;
+
+    expect(group.Members.Items.map(({ OriginId }) => address(OriginId))).toEqual([
+      address(target("/app/*")),
+      address(edge.fallback.TargetOriginId),
+    ]);
+    expect(group.FailoverCriteria.StatusCodes.Items).toEqual([403, 404]);
+  });
+
   it("tells the dashboard where the phone app is, for the frame on its landing page", () => {
     synth({ web: true }).main.hasResourceProperties("AWS::Lambda::Function", {
       Environment: { Variables: Match.objectLike({ PHONE_APP_PATH: "/app/" }) },
@@ -386,6 +406,10 @@ describe("the deploy role", () => {
       "sts:AssumeRole",
     ]);
     ci.resourceCountIs("AWS::IAM::ManagedPolicy", 0);
+    const writes = allowed(ci, "deploy job").statements.find(({ Action }) =>
+      [Action].flat().includes("s3:PutObject"),
+    );
+    expect(JSON.stringify(writes)).toMatch(/"\/app\/\*".*"\/_next\/static\/\*"/);
   });
 });
 

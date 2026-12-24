@@ -39,6 +39,14 @@ if [[ "${WEB:-true}" != "false" ]]; then
   expect "Open the dashboard demo" "$url/"
   say "the landing page is served, isolated"
 
+  # All at once, like a browser: from the bucket this works, from the servers a new account refuses some.
+  scripts=$(fetch "$url/" | grep --only-matching '/_next/static/[^"\\ ]*\.js' | sort --unique)
+  xargs --max-procs=20 --replace={} curl --fail --silent --show-error --output /dev/null "$url{}" \
+    <<< "$scripts"
+  headers=$(fetch --head "$url$(head --lines=1 <<< "$scripts")")
+  grep --quiet --ignore-case '^server: AmazonS3' <<< "$headers"
+  say "the dashboard's files come from the bucket"
+
   expect "Sign in" "$url/login"
   # Rendered by the web server, which asks the API through the CDN like a browser would.
   expect "Alex Demo" "$url/u/alex"

@@ -13,6 +13,8 @@ const FUNCTIONS = join(import.meta.dirname, "../functions");
 export const API_PATHS = ["/api/*", "/graphql", "/sync/*", "/public/*", "/health"];
 /** Where the browser build of the phone app lives, in the bucket and in the URL. */
 export const APP_PREFIX = "app";
+/** Where the dashboard's hashed build files live, in the bucket and in the URL. */
+export const WEB_STATIC_PREFIX = "_next/static";
 /** Header the API reads the caller's address from; set at the edge, never trusted from the caller. */
 export const VIEWER_ADDRESS_HEADER = "x-viewer-address";
 
@@ -136,9 +138,16 @@ export class Edge extends Construct {
         [`/${APP_PREFIX}/*`]: app,
         ...(props.web
           ? {
-              // Hashed build files of the dashboard: the same for everyone, safe to keep.
-              "/_next/static/*": {
-                origin: server,
+              // Hashed build files of the dashboard: the same for everyone, safe to keep. A page
+              // asks for more of them at once than a new AWS account may run Lambdas, so they come
+              // from the bucket, and from the server only when a file has not been published yet.
+              [`/${WEB_STATIC_PREFIX}/*`]: {
+                origin: new origins.OriginGroup({
+                  primaryOrigin: files,
+                  fallbackOrigin: server,
+                  // The bucket answers 403 for a file it does not have.
+                  fallbackStatusCodes: [403, 404],
+                }),
                 cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
                 viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
               },
