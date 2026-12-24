@@ -317,6 +317,11 @@ describe("the fault alarms", () => {
     silent.resourceCountIs("AWS::SNS::Topic", 0);
   });
 
+  it("leave their address in the stack, so the next deployment can repeat it", () => {
+    main.hasOutput("AlertEmail", { Value: "alerts@example.com" });
+    expect(synth().main.findOutputs("AlertEmail")).toEqual({});
+  });
+
   it("skip the database when it is not part of the stack", () => {
     const external = synth({ alertEmail: "alerts@example.com", externalDatabaseSecret: "db" }).main;
 
@@ -396,6 +401,7 @@ describe("the deploy role", () => {
 
   it("is allowed to deploy, publish the app's folder and read the seed token, nothing more", () => {
     expect(allowed(ci, "deploy job").actions).toEqual([
+      "cloudformation:DescribeStacks",
       "cloudfront:CreateInvalidation",
       "s3:DeleteObject",
       "s3:GetObject",

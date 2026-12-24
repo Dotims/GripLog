@@ -204,6 +204,10 @@ export class GripLogStack extends Stack {
         },
         notificationsWithSubscribers: [notify("ACTUAL", 80), notify("FORECASTED", 100)],
       });
+      new CfnOutput(this, "AlertEmail", {
+        value: props.alertEmail,
+        description: "Read by the Deploy workflow, which would remove the alarms without it",
+      });
     }
 
     new CfnOutput(this, "Url", { value: this.edge.url, description: "Public address" });

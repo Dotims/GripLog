@@ -57,7 +57,12 @@ jobs:
         working-directory: infra
         run: |
           npm ci
-          npx cdk deploy GripLog --require-approval never --outputs-file outputs.json
+          # Set once, from a laptop. A deployment that does not repeat it would remove the alarms.
+          alert_email=$(aws cloudformation describe-stacks --stack-name GripLog --output text \
+            --query "Stacks[0].Outputs[?OutputKey=='AlertEmail'].OutputValue")
+          if [[ -n "$alert_email" ]]; then echo "::add-mask::$alert_email"; fi
+          npx cdk deploy GripLog --require-approval never --outputs-file outputs.json \
+            ${alert_email:+--context alertEmail="$alert_email"}
           {
             echo "url=$(jq --raw-output .GripLog.Url outputs.json)"
             echo "bucket=$(jq --raw-output .GripLog.StaticBucket outputs.json)"
