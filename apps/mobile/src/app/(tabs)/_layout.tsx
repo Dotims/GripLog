@@ -25,8 +25,8 @@ export default function TabsLayout() {
           borderTopColor: Colors.hairline,
           borderTopWidth: 1,
           paddingTop: 6,
-          // No home indicator inset in a browser: without a set height the labels are cut off.
-          ...(Platform.OS === "web" ? { height: 64, paddingBottom: 8 } : null),
+          // A browser can enlarge the labels (minimum font size): the bar grows instead of cutting them.
+          ...(Platform.OS === "web" ? { height: "auto", minHeight: 64, paddingBottom: 5 } : null),
         },
         tabBarLabelStyle: {
           fontFamily: Fonts.medium,
