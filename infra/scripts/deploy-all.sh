@@ -14,6 +14,10 @@ npx cdk deploy GripLog GripLogCi --require-approval never --outputs-file outputs
 output() { node --print "require('$infra/outputs.json').$1"; }
 url=$(output GripLog.Url)
 
+if [[ "${WEB:-true}" != "false" ]]; then
+  "$infra/scripts/publish-web.sh" "$(output GripLog.StaticBucket)"
+fi
+
 # A path as the API address: the build asks the site it is served from.
 (cd "$root/apps/mobile" &&
   EXPO_PUBLIC_DEMO=1 EXPO_PUBLIC_API_URL=/ EXPO_BASE_URL=/app \
