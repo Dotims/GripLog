@@ -67,6 +67,18 @@ export class CiStack extends Stack {
         ],
       }),
     );
+    // The address the alarms write to is kept in the deployed stack, not in the repository.
+    const readMainStack = new iam.PolicyStatement({
+      actions: ["cloudformation:DescribeStacks"],
+      resources: [
+        this.formatArn({
+          service: "cloudformation",
+          resource: "stack",
+          resourceName: `${props.mainStackName}/*`,
+        }),
+      ],
+    });
+    deploy.addToPolicy(readMainStack);
     // Publishing the browser builds: their own folders of the bucket and nothing else.
     deploy.addToPolicy(
       new iam.PolicyStatement({
@@ -96,18 +108,7 @@ export class CiStack extends Stack {
       maxSessionDuration: Duration.hours(1),
       assumedBy: jobOf("demo-data.yml", `ref:${branch}`),
     });
-    seed.addToPolicy(
-      new iam.PolicyStatement({
-        actions: ["cloudformation:DescribeStacks"],
-        resources: [
-          this.formatArn({
-            service: "cloudformation",
-            resource: "stack",
-            resourceName: `${props.mainStackName}/*`,
-          }),
-        ],
-      }),
-    );
+    seed.addToPolicy(readMainStack);
     props.seedToken.grantRead(seed);
 
     new CfnOutput(this, "SeedRoleArn", {
