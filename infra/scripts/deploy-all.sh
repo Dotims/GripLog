@@ -10,7 +10,8 @@ cd "$infra"
 
 # Both stacks: the deployment, and the roles GitHub Actions takes to repeat this on its own.
 npx cdk deploy GripLog GripLogCi --require-approval never --outputs-file outputs.json "$@"
-output() { node --print "require('./outputs.json').$1"; }
+# By full path: one of the steps below runs in another folder.
+output() { node --print "require('$infra/outputs.json').$1"; }
 url=$(output GripLog.Url)
 
 # A path as the API address: the build asks the site it is served from.

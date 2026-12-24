@@ -57,7 +57,8 @@ export class Database extends Construct {
       storageEncrypted: true,
       multiAz: false,
       publiclyAccessible: false,
-      backupRetention: Duration.days(7),
+      // One day is the most an AWS free plan account may keep; a longer period fails the deployment.
+      backupRetention: Duration.days(1),
       autoMinorVersionUpgrade: true,
       // Deleting the stack leaves a final snapshot instead of taking the data with it.
       removalPolicy: RemovalPolicy.SNAPSHOT,
