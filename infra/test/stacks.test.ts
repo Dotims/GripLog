@@ -81,6 +81,10 @@ describe("the database", () => {
     });
   });
 
+  it("keeps a day of backups, the most an AWS free plan account may ask for", () => {
+    main.hasResourceProperties("AWS::RDS::DBInstance", { BackupRetentionPeriod: 1 });
+  });
+
   it("survives the stack: deleting it leaves a snapshot", () => {
     main.hasResource("AWS::RDS::DBInstance", { DeletionPolicy: "Snapshot" });
   });
