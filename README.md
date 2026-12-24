@@ -20,7 +20,7 @@ Offline-first workout tracker for iOS and Android, with a sync API, a social fee
 
 </div>
 
-**Try it:** [dotims.github.io/GripLog](https://dotims.github.io/GripLog/) is the phone app running in your browser on sample data. There is nothing to install and no account to create.
+**Try it:** [the full demo on AWS](https://d2yuebd438ko7z.cloudfront.net) has a landing page, the web dashboard and the phone app in your browser, with nothing to install and no account to create. The phone app alone is also on [GitHub Pages](https://dotims.github.io/GripLog/).
 
 I log my own gym sessions in GripLog; it started as a replacement for Hevy. The app keeps everything in SQLite on the phone and works with no signal. An account adds sync through a Hono and Postgres API, a feed of friends' workouts over GraphQL and a web dashboard with progress charts. There is also an MCP server, so an assistant such as Claude can answer questions about your training using numbers from the same tested code the app runs.
 
@@ -154,7 +154,7 @@ The API is meant to be reachable by anyone, so it is built to be scanned and gue
 
 ### Deployment
 
-`infra/` describes the hosted demo as AWS CDK code: the API and the web app as containers on Lambda, Postgres on RDS in a private network, the phone app's browser build on S3, and CloudFront in front of all of it on one domain. A push to `main` that passes CI is deployed by GitHub Actions, and a nightly job puts the demo data back. CloudWatch alarms write an e-mail when a server keeps failing, when the gateway answers with server errors, or when the database runs low on disk or connections, and a budget alarm watches the bill. [infra/README.md](infra/README.md) has the setup, the cost and the options.
+The hosted demo is at [d2yuebd438ko7z.cloudfront.net](https://d2yuebd438ko7z.cloudfront.net). `infra/` describes it as AWS CDK code: the API and the web app as containers on Lambda, Postgres on RDS in a private network, the phone app's browser build on S3, and CloudFront in front of all of it on one domain. A push to `main` that passes CI is deployed by GitHub Actions, and a nightly job puts the demo data back. CloudWatch alarms write an e-mail when a server keeps failing, when the gateway answers with server errors, or when the database runs low on disk or connections, and a budget alarm watches the bill. [infra/README.md](infra/README.md) has the setup, the cost and the options.
 
 The phone app's browser build is also published at [dotims.github.io/GripLog](https://dotims.github.io/GripLog/) on GitHub Pages, with no server behind it: the web dashboard and the API are not part of it. SQLite in the browser needs a cross-origin isolated page and a file host cannot send the two headers for that, so a small service worker, [`isolate.js`](apps/mobile/public/isolate.js), adds them and the page loads once more through it. It needs Chrome, Edge or Firefox. On a push to `main` that touches the app, [`pages.yml`](.github/workflows/pages.yml) builds it and opens it in headless Chromium at phone and desktop size, from a stand-in file host. It is published only if it isolates itself, opens the database, shows the sample training and asks no server for anything. To do the same locally, run `npm run export:pages -w @griplog/mobile` and then `npm run check:pages -w @griplog/mobile`.
 
@@ -267,7 +267,6 @@ npm test            # API tests expect the Postgres from docker compose
 
 ## Not done yet
 
-- A public address for the hosted demo with the web dashboard and the API: the infrastructure and the deploy pipeline are in `infra/`
 - A store release and an iOS Live Activity for the rest timer
 - Coach chat inside the app, on top of the MCP tools
 
