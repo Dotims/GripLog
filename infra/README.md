@@ -110,16 +110,16 @@ aws cloudformation wait stack-delete-complete --stack-name GripLog
 
 Passed as CDK context, for example `npx cdk deploy GripLog -c web=false`.
 
-| Option              | Default          | Meaning                                                                          |
-| ------------------- | ---------------- | -------------------------------------------------------------------------------- |
-| `alertEmail`        | none             | Where the budget and fault alarms write. Without it there are none.              |
-| `monthlyBudgetUsd`  | `25`             | The amount the alarm watches.                                                    |
-| `region`            | `eu-central-1`   | Where everything lives.                                                          |
-| `web`               | `true`           | `false` leaves the web app out; the bare domain then redirects to the phone app. |
-| `databaseUrlSecret` | none             | Name of a Secrets Manager secret holding a Postgres URL. See below.              |
-| `maxApiInstances`   | none             | Upper limit on copies of the API running at once.                                |
-| `repository`        | `Dotims/GripLog` | The GitHub repository allowed to deploy. Change it in a fork.                    |
-| `environment`       | `production`     | The GitHub environment whose job may take the deploy role.                       |
+| Option              | Default          | Meaning                                                                                                                          |
+| ------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `alertEmail`        | none             | Where the budget and fault alarms write. Without it there are none. Give it once from a laptop; deployments from GitHub keep it. |
+| `monthlyBudgetUsd`  | `25`             | The amount the alarm watches.                                                                                                    |
+| `region`            | `eu-central-1`   | Where everything lives.                                                                                                          |
+| `web`               | `true`           | `false` leaves the web app out; the bare domain then redirects to the phone app.                                                 |
+| `databaseUrlSecret` | none             | Name of a Secrets Manager secret holding a Postgres URL. See below.                                                              |
+| `maxApiInstances`   | none             | Upper limit on copies of the API running at once.                                                                                |
+| `repository`        | `Dotims/GripLog` | The GitHub repository allowed to deploy. Change it in a fork.                                                                    |
+| `environment`       | `production`     | The GitHub environment whose job may take the deploy role.                                                                       |
 
 ### A database kept elsewhere
 
@@ -135,10 +135,10 @@ npx cdk deploy GripLog -c databaseUrlSecret=griplog/database-url
 
 GitHub signs a short-lived token for each job, and AWS trades it for credentials that last an hour. Two roles exist, and each trusts one job only:
 
-| Role   | Who can take it                                                                            | What it can do                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deploy | The job of `deploy.yml` as that file is on `main`, running in the `production` environment | Step into the roles `cdk bootstrap` made, write to the `app/` and `_next/static/` folders of the bucket, invalidate the CDN, read the seed token. |
-| Seed   | The job of `demo-data.yml` as that file is on `main`                                       | Read the outputs of the stack and the seed token. It cannot change anything in AWS.                                                               |
+| Role   | Who can take it                                                                            | What it can do                                                                                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy | The job of `deploy.yml` as that file is on `main`, running in the `production` environment | Step into the roles `cdk bootstrap` made, write to the `app/` and `_next/static/` folders of the bucket, invalidate the CDN, read the seed token, describe the main stack. |
+| Seed   | The job of `demo-data.yml` as that file is on `main`                                       | Read the outputs of the stack and the seed token. It cannot change anything in AWS.                                                                                        |
 
 The branch is checked by AWS, not only by GitHub. The identity a job presents includes the workflow file and the branch that file was read from, so a copy of `deploy.yml` edited on another branch, or the real one started by hand from another branch, is a different identity and gets nothing. A pull request or a fork gets nothing either, and the nightly job cannot take the deploy role. Each workflow prints the identity it presents (`This job is: ...`), which is the line to compare with the trust policy when AWS says no.
 
