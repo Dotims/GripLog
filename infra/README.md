@@ -5,7 +5,8 @@ Everything the hosted demo runs on is described in this folder as code ([AWS CDK
 ```mermaid
 flowchart LR
   visitor([Browser]) --> cdn[CloudFront]
-  cdn -- "/app/*" --> bucket[(S3: phone app, browser build)]
+  cdn -- "/app/*" --> bucket[(S3: browser builds)]
+  cdn -- "/_next/static/*" --> bucket
   cdn -- "/api/* /graphql /sync/* /public/*" --> gateway[HTTP API]
   cdn -- "everything else" --> gateway
   gateway --> api[Lambda: API container]
@@ -16,17 +17,17 @@ flowchart LR
 
 ## What it creates
 
-| Part                     | Service                                | Notes                                                                                                                                                                                                         |
-| ------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API                      | Lambda, from `apps/api/Dockerfile`     | The same image `docker compose up` runs. The [Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) passes requests to the Hono server, so the server has no Lambda-specific code.           |
-| Web app                  | Lambda, from `apps/web/Dockerfile`     | The Next.js server in its standalone form, behind the same adapter. It renders pages and calls the API through CloudFront, like a browser would.                                                              |
-| Database                 | RDS Postgres 17, `db.t4g.micro`, 20 GB | In a private network with no route to the internet. Encrypted, 1 day of backups, a final snapshot if the stack is deleted.                                                                                    |
-| Phone app in the browser | S3 + CloudFront                        | The Expo web build under `/app/`. The bucket is private; only CloudFront reads it.                                                                                                                            |
-| Front door               | CloudFront + API Gateway (HTTP API)    | One domain for everything, so the browser never makes a cross-site request.                                                                                                                                   |
-| Secrets                  | Secrets Manager                        | The auth secret, the database password, the header that proves a request came through CloudFront, and the token of the demo seeder. All generated; none is ever in the repository or in GitHub.               |
-| Fault alarms             | CloudWatch + SNS                       | Optional. An email when a server crashes or times out repeatedly, when AWS refuses to start another copy, when the gateway answers with server errors, and when the database runs low on disk or connections. |
-| Budget alarm             | AWS Budgets                            | Optional. An email when 80% of a monthly amount is spent, and when the month is forecast to go over it. Counted before credits, so free credits cannot hide a runaway cost.                                   |
-| Deploy access            | IAM roles for GitHub OIDC              | No AWS keys are stored in GitHub. See [Access from GitHub](#access-from-github).                                                                                                                              |
+| Part                     | Service                                | Notes                                                                                                                                                                                                                                                                    |
+| ------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API                      | Lambda, from `apps/api/Dockerfile`     | The same image `docker compose up` runs. The [Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) passes requests to the Hono server, so the server has no Lambda-specific code.                                                                      |
+| Web app                  | Lambda, from `apps/web/Dockerfile`     | The Next.js server in its standalone form, behind the same adapter. It renders pages and calls the API through CloudFront, like a browser would. Its hashed build files (`/_next/static/*`) come from the S3 bucket, or from the server if the bucket does not have one. |
+| Database                 | RDS Postgres 17, `db.t4g.micro`, 20 GB | In a private network with no route to the internet. Encrypted, 1 day of backups, a final snapshot if the stack is deleted.                                                                                                                                               |
+| Phone app in the browser | S3 + CloudFront                        | The Expo web build under `/app/`. The bucket is private; only CloudFront reads it.                                                                                                                                                                                       |
+| Front door               | CloudFront + API Gateway (HTTP API)    | One domain for everything, so the browser never makes a cross-site request.                                                                                                                                                                                              |
+| Secrets                  | Secrets Manager                        | The auth secret, the database password, the header that proves a request came through CloudFront, and the token of the demo seeder. All generated; none is ever in the repository or in GitHub.                                                                          |
+| Fault alarms             | CloudWatch + SNS                       | Optional. An email when a server crashes or times out repeatedly, when AWS refuses to start another copy, when the gateway answers with server errors, and when the database runs low on disk or connections.                                                            |
+| Budget alarm             | AWS Budgets                            | Optional. An email when 80% of a monthly amount is spent, and when the month is forecast to go over it. Counted before credits, so free credits cannot hide a runaway cost.                                                                                              |
+| Deploy access            | IAM roles for GitHub OIDC              | No AWS keys are stored in GitHub. See [Access from GitHub](#access-from-github).                                                                                                                                                                                         |
 
 ### What protects it
 
@@ -51,7 +52,7 @@ cd infra && npm ci
 # Once per account and region: the bucket and roles CDK itself deploys through.
 npx cdk bootstrap
 
-# Everything: both stacks, the phone app's browser build, the demo data.
+# Everything: both stacks, the dashboard's build files, the phone app's browser build, the demo data.
 npm run deploy:all -- -c alertEmail=you@example.com
 ```
 
@@ -97,6 +98,7 @@ The first deployment into a new account can run into these:
 
 - An account on the free plan may keep at most 1 day of automated RDS backups. With more, RDS refuses to create the database ("The specified backup retention period exceeds the maximum available to free tier customers") and the whole stack rolls back. AWS does not document this limit, so `lib/database.ts` keeps 1 day.
 - A brand new account cannot create a CloudFront distribution until AWS has verified it. The deployment fails with "Your account must be verified before you can add new CloudFront resources" (HTTP 403). Open a support case under Account and billing, Account Activation, Account Verification. In our case AWS lifted the block about 3 hours later, and nothing else was needed.
+- A new account may run only 10 Lambdas at a time, while the usual limit is 1000. The landing page asks for 14 script files at once, so when the web server answered them, a first visit got some back as 503 and the page appeared without styles. That is why the dashboard's files come from the bucket. `scripts/publish-web.sh <bucket>` uploads them after `cdk deploy`, both in the Deploy workflow and in `deploy:all`. It deletes no old files, so tabs opened before a deployment keep working.
 - A failed first deployment leaves the `GripLog` stack in `ROLLBACK_COMPLETE`. Delete it and wait for the deletion before you deploy again:
 
 ```bash
@@ -133,10 +135,10 @@ npx cdk deploy GripLog -c databaseUrlSecret=griplog/database-url
 
 GitHub signs a short-lived token for each job, and AWS trades it for credentials that last an hour. Two roles exist, and each trusts one job only:
 
-| Role   | Who can take it                                                                            | What it can do                                                                                                               |
-| ------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Deploy | The job of `deploy.yml` as that file is on `main`, running in the `production` environment | Step into the roles `cdk bootstrap` made, write to the `app/` folder of the bucket, invalidate the CDN, read the seed token. |
-| Seed   | The job of `demo-data.yml` as that file is on `main`                                       | Read the outputs of the stack and the seed token. It cannot change anything in AWS.                                          |
+| Role   | Who can take it                                                                            | What it can do                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy | The job of `deploy.yml` as that file is on `main`, running in the `production` environment | Step into the roles `cdk bootstrap` made, write to the `app/` and `_next/static/` folders of the bucket, invalidate the CDN, read the seed token. |
+| Seed   | The job of `demo-data.yml` as that file is on `main`                                       | Read the outputs of the stack and the seed token. It cannot change anything in AWS.                                                               |
 
 The branch is checked by AWS, not only by GitHub. The identity a job presents includes the workflow file and the branch that file was read from, so a copy of `deploy.yml` edited on another branch, or the real one started by hand from another branch, is a different identity and gets nothing. A pull request or a fork gets nothing either, and the nightly job cannot take the deploy role. Each workflow prints the identity it presents (`This job is: ...`), which is the line to compare with the trust policy when AWS says no.
 
