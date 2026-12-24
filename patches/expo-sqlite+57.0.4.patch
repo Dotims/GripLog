@@ -1,7 +1,8 @@
 diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-sqlite/web/WorkerChannel.ts
+index 7fba380..0dac0ce 100644
 --- a/node_modules/expo-sqlite/web/WorkerChannel.ts
 +++ b/node_modules/expo-sqlite/web/WorkerChannel.ts
-@@ -40,7 +40,7 @@
+@@ -40,7 +40,7 @@ export function sendWorkerResult({
      const resultJson = error != null ? serialize({ error }) : serialize({ result });
      const resultBytes = new TextEncoder().encode(resultJson);
      const length = resultBytes.length;
@@ -10,7 +11,7 @@ diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-s
      resultArray.set(resultBytes, 4);
      Atomics.store(lock, 0, RESOLVED);
    } else {
-@@ -85,6 +85,10 @@
+@@ -85,6 +85,10 @@ export async function invokeWorkerAsync<T extends SQLiteWorkerMessageType & keyo
    return deferred.getPromise();
  }
  
@@ -21,7 +22,7 @@ diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-s
  /**
   * For main thread to invoke worker function synchronously.
   */
-@@ -101,9 +105,13 @@
+@@ -101,9 +105,13 @@ export function invokeWorkerSync<T extends SQLiteWorkerMessageType & keyof Resul
    }
  
    const id = messageId++;
@@ -37,7 +38,7 @@ diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-s
    const resultArray = new Uint8Array(resultBuffer);
  
    Atomics.store(lock, 0, PENDING);
-@@ -119,21 +127,18 @@
+@@ -119,21 +127,18 @@ export function invokeWorkerSync<T extends SQLiteWorkerMessageType & keyof Resul
    let i = 0;
    // @ts-expect-error: Remove this when TypeScript supports Atomics.pause
    const useAtomicsPause = typeof Atomics.pause === 'function';
@@ -67,3 +68,153 @@ diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-s
      }
    }
  
+diff --git a/node_modules/expo-sqlite/web/wa-sqlite/AccessHandlePoolVFS.js b/node_modules/expo-sqlite/web/wa-sqlite/AccessHandlePoolVFS.js
+index 046fe6f..6e0507b 100644
+--- a/node_modules/expo-sqlite/web/wa-sqlite/AccessHandlePoolVFS.js
++++ b/node_modules/expo-sqlite/web/wa-sqlite/AccessHandlePoolVFS.js
+@@ -53,7 +53,13 @@ export class AccessHandlePoolVFS extends FacadeVFS {
+ 
+   static async create(name, module) {
+     const vfs = new AccessHandlePoolVFS(name, module);
+-    await vfs.isReady();
++    try {
++      await vfs.isReady();
++    } catch (error) {
++      // Some files may be open by now. Left open, they would fail the next attempt too.
++      await vfs.close();
++      throw error;
++    }
+     return vfs;
+   }
+ 
+@@ -302,7 +308,8 @@ export class AccessHandlePoolVFS extends FacadeVFS {
+     }
+ 
+     // Open access handles in parallel, separating associated and unassociated.
+-    await Promise.all(
++    // Every one is waited for: a file that opened after a failure would stay open for good.
++    const opened = await Promise.allSettled(
+       files.map(async ([name, handle]) => {
+         const accessHandle = await handle.createSyncAccessHandle();
+         this.#mapAccessHandleToName.set(accessHandle, name);
+@@ -314,6 +321,8 @@ export class AccessHandlePoolVFS extends FacadeVFS {
+         }
+       })
+     );
++    const failed = opened.find((result) => result.status === 'rejected');
++    if (failed) throw failed.reason;
+   }
+ 
+   #releaseAccessHandles() {
+diff --git a/node_modules/expo-sqlite/web/worker.ts b/node_modules/expo-sqlite/web/worker.ts
+index deaf721..ad723f6 100644
+--- a/node_modules/expo-sqlite/web/worker.ts
++++ b/node_modules/expo-sqlite/web/worker.ts
+@@ -51,10 +51,6 @@ const VFS_NAME_MEMORY = 'expo-sqlite-memfs';
+ const MAX_INT32 = 0x7fffffff;
+ const MIN_INT32 = -0x80000000;
+ 
+-let _sqlite3: SQLiteAPI | null = null;
+-let _vfs: AccessHandlePoolVFS | null = null;
+-let _vfsMemory: MemoryVFS | null = null;
+-
+ const databaseIdMap = new Map<number, DatabaseEntity>();
+ const statementIdMap = new Map<number, StatementEntity>();
+ const sessionIdMap = new Map<number, SessionEntity>();
+@@ -263,8 +259,8 @@ async function closeDatabase(nativeDatabaseId: number) {
+ }
+ 
+ async function deleteDatabase(databasePath: string): Promise<void> {
+-  const { vfs } = await maybeInitAsync();
+   if (databasePath !== ':memory:') {
++    const vfs = await openFilesAsync();
+     vfs.jDelete(databasePath, 0 /* unused arg for AccessHandlePoolVFS */);
+   }
+ }
+@@ -343,7 +339,8 @@ async function importAssetDatabase(
+   assetDatabasePath: string,
+   forceOverwrite: boolean
+ ): Promise<void> {
+-  const { sqlite3, vfs } = await maybeInitAsync();
++  const { sqlite3 } = await maybeInitAsync();
++  const vfs = await openFilesAsync();
+   if (!forceOverwrite) {
+     const buffer = new DataView(new ArrayBuffer(4));
+     await vfs.jAccess(databasePath, 0 /* unused arg for AccessHandlePoolVFS */, buffer);
+@@ -403,6 +400,7 @@ async function openDatabase(
+ 
+     const flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
+     const vfsName = databasePath === ':memory:' ? VFS_NAME_MEMORY : VFS_NAME_PERSISTENT;
++    if (vfsName === VFS_NAME_PERSISTENT) await openFilesAsync();
+     pointer = await sqlite3.open_v2(databasePath, flags, vfsName);
+   }
+ 
+@@ -772,40 +770,35 @@ async function maybeFinalizeAllStatements(nativeDatabaseId: number) {
+   if (error) throw error;
+ }
+ 
+-async function maybeInitAsync(): Promise<{
+-  sqlite3: SQLiteAPI;
+-  vfs: AccessHandlePoolVFS;
+-  vfsMemory: MemoryVFS;
+-}> {
+-  if (!_sqlite3) {
+-    const module = await WaSQLiteFactory({
+-      locateFile: () => wasmModule,
++// Each step is one shared promise: calls that overlap wait for the same one, and a step that
++// failed is forgotten, so the next call starts it again instead of finding it half done.
++function shared<T>(create: () => Promise<T>): () => Promise<T> {
++  let promise: Promise<T> | null = null;
++  return () => {
++    promise ??= create().catch((error: unknown) => {
++      promise = null;
++      throw error;
+     });
+-    _sqlite3 = SQLite.Factory(module) as SQLiteAPI;
+-    if (!_sqlite3) {
+-      throw new Error('Failed to initialize wa-sqlite');
+-    }
+-
+-    if (_vfs == null) {
+-      _vfs = await AccessHandlePoolVFS.create(VFS_NAME_PERSISTENT, module);
+-      if (_vfs == null) {
+-        throw new Error('Failed to initialize AccessHandlePoolVFS');
+-      }
+-    }
+-    _sqlite3.vfs_register(_vfs, true);
+-
+-    if (_vfsMemory == null) {
+-      _vfsMemory = await MemoryVFS.create(VFS_NAME_MEMORY, module);
+-      if (_vfsMemory == null) {
+-        throw new Error('Failed to initialize MemoryVFS');
+-      }
+-    }
+-    _sqlite3.vfs_register(_vfsMemory, false);
+-  }
+-  if (_vfs == null || _vfsMemory == null) {
+-    throw new Error('Invalid VFS state');
+-  }
+-  return { sqlite3: _sqlite3, vfs: _vfs, vfsMemory: _vfsMemory };
++    return promise;
++  };
+ }
+ 
++/** SQLite with the in-memory file system: all that ':memory:' needs. */
++const maybeInitAsync = shared(async () => {
++  const module = await WaSQLiteFactory({
++    locateFile: () => wasmModule,
++  });
++  const sqlite3 = SQLite.Factory(module) as SQLiteAPI;
++  sqlite3.vfs_register(await MemoryVFS.create(VFS_NAME_MEMORY, module), false);
++  return { sqlite3, module };
++});
++
++/** The files on disk. One tab at a time can hold them, so this fails while another one does. */
++const openFilesAsync = shared(async (): Promise<AccessHandlePoolVFS> => {
++  const { sqlite3, module } = await maybeInitAsync();
++  const vfs = await AccessHandlePoolVFS.create(VFS_NAME_PERSISTENT, module);
++  sqlite3.vfs_register(vfs, true);
++  return vfs;
++});
++
+ //#endregion Internal helpers
