@@ -7,6 +7,7 @@ import { IS_DEMO_BUILD } from "@/features/demo/seed-demo";
 
 import { isolating } from "./browser-isolation";
 import { canRunDatabase } from "./browser-support";
+import { isOpenInAnotherTab } from "./open-database";
 import { prepareDatabase } from "./prepare";
 import type { Db } from "./types";
 
@@ -26,11 +27,23 @@ class DatabaseErrorBoundary extends Component<{ children: ReactNode }, { error: 
   }
 
   override render() {
-    if (!this.state.error) return this.props.children;
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    if (isOpenInAnotherTab(error)) {
+      return (
+        <View style={styles.error}>
+          <AppText variant="title">GripLog is open in another tab</AppText>
+          <AppText color={Colors.muted}>
+            Your training log can be open in one tab at a time. Close the other one, then reload
+            this page.
+          </AppText>
+        </View>
+      );
+    }
     return (
       <View style={styles.error}>
         <AppText variant="title">Database error</AppText>
-        <AppText color={Colors.muted}>{this.state.error.message}</AppText>
+        <AppText color={Colors.muted}>{error.message}</AppText>
       </View>
     );
   }
