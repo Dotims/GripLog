@@ -1,6 +1,7 @@
 import { Component, createContext, Suspense, use, type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 
+import { LoadingMark } from "@/components/LoadingMark";
 import { AppText } from "@/components/ui";
 import { Colors, Spacing } from "@/constants/theme";
 import { IS_DEMO_BUILD } from "@/features/demo/seed-demo";
@@ -41,7 +42,10 @@ function Preparing() {
   if (Platform.OS !== "web") return null;
   return (
     <View style={styles.preparing}>
-      <AppText variant="title">GripLog</AppText>
+      <LoadingMark />
+      <AppText variant="title" style={styles.name}>
+        GripLog
+      </AppText>
       <AppText color={Colors.muted}>
         {IS_DEMO_BUILD ? "Setting up a year of sample training…" : "Opening your training log…"}
       </AppText>
@@ -89,6 +93,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.xs,
     backgroundColor: Colors.background,
+  },
+  name: {
+    marginTop: Spacing.md,
   },
   error: {
     flex: 1,

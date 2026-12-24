@@ -21,20 +21,51 @@
         height: 100%;
         flex: 1;
       }
+      /* The same places as in the app's own loading screen, so nothing jumps when it takes over. */
       .boot {
         margin: auto;
         color: #9b9ba4;
         font:
-          500 15px/1.4 system-ui,
+          400 15px/22px system-ui,
           sans-serif;
         text-align: center;
       }
+      .boot svg {
+        display: block;
+        margin: 0 auto 16px;
+        overflow: visible;
+      }
       .boot strong {
         display: block;
-        color: #f5f5f7;
-        font-size: 28px;
+        margin-bottom: 4px;
+        color: #f4f4f6;
+        font-size: 22px;
         font-weight: 700;
+        line-height: 28px;
         letter-spacing: -0.02em;
+      }
+      .boot path {
+        animation: stroke 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+      .boot path:nth-child(2) {
+        animation-delay: 0.16s;
+      }
+      .boot path:nth-child(3) {
+        animation-delay: 0.32s;
+      }
+      .boot path:nth-child(4) {
+        animation-delay: 0.48s;
+      }
+      @keyframes stroke {
+        from {
+          opacity: 0;
+          transform: translateY(-20px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot path {
+          animation: none;
+        }
       }
     </style>
   </head>
@@ -43,7 +74,24 @@
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <!-- React replaces this with the app once the bundle has loaded. -->
     <div id="root">
-      <p class="boot"><strong>GripLog</strong>Loading…</p>
+      <div class="boot">
+        <!-- The logo is a tally of five: four strokes while the app downloads, and the app adds the fifth. -->
+        <svg viewBox="0 0 97 80" width="97" height="80" fill="#f4f4f6" aria-hidden="true">
+          <path
+            d="M0 18.88c0-8.08 3.52-11.88 11-11.88c7.48 0 11 3.8 11 11.88v49.24c0 8.08-3.52 11.88-11 11.88c-7.48 0-11-3.8-11-11.88z"
+          />
+          <path
+            d="M25 11.88c0-8.08 3.52-11.88 11-11.88c7.48 0 11 3.8 11 11.88v56.24c0 8.08-3.52 11.88-11 11.88c-7.48 0-11-3.8-11-11.88z"
+          />
+          <path
+            d="M50 14.88c0-8.08 3.52-11.88 11-11.88c7.48 0 11 3.8 11 11.88v52.24c0 8.08-3.52 11.88-11 11.88c-7.48 0-11-3.8-11-11.88z"
+          />
+          <path
+            d="M75 23.38c0-8.08 3.52-11.88 11-11.88c7.48 0 11 3.8 11 11.88v38.24c0 8.08-3.52 11.88-11 11.88c-7.48 0-11-3.8-11-11.88z"
+          />
+        </svg>
+        <strong>GripLog</strong>Loading…
+      </div>
     </div>
   </body>
 </html>
