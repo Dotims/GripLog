@@ -20,7 +20,7 @@ flowchart LR
 | ------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API                      | Lambda, from `apps/api/Dockerfile`     | The same image `docker compose up` runs. The [Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) passes requests to the Hono server, so the server has no Lambda-specific code.           |
 | Web app                  | Lambda, from `apps/web/Dockerfile`     | The Next.js server in its standalone form, behind the same adapter. It renders pages and calls the API through CloudFront, like a browser would.                                                              |
-| Database                 | RDS Postgres 17, `db.t4g.micro`, 20 GB | In a private network with no route to the internet. Encrypted, 7 days of backups, a final snapshot if the stack is deleted.                                                                                   |
+| Database                 | RDS Postgres 17, `db.t4g.micro`, 20 GB | In a private network with no route to the internet. Encrypted, 1 day of backups, a final snapshot if the stack is deleted.                                                                                    |
 | Phone app in the browser | S3 + CloudFront                        | The Expo web build under `/app/`. The bucket is private; only CloudFront reads it.                                                                                                                            |
 | Front door               | CloudFront + API Gateway (HTTP API)    | One domain for everything, so the browser never makes a cross-site request.                                                                                                                                   |
 | Secrets                  | Secrets Manager                        | The auth secret, the database password, the header that proves a request came through CloudFront, and the token of the demo seeder. All generated; none is ever in the repository or in GitHub.               |
@@ -90,6 +90,19 @@ From then on:
 - `.github/workflows/demo-data.yml` puts the demo accounts back to their starting state every night.
 
 Until the two variables are set, both workflows skip themselves, so a fork is never red because it has no AWS account.
+
+## A new AWS account on the free plan
+
+The first deployment into a new account can run into these:
+
+- An account on the free plan may keep at most 1 day of automated RDS backups. With more, RDS refuses to create the database ("The specified backup retention period exceeds the maximum available to free tier customers") and the whole stack rolls back. AWS does not document this limit, so `lib/database.ts` keeps 1 day.
+- A brand new account cannot create a CloudFront distribution until AWS has verified it. The deployment fails with "Your account must be verified before you can add new CloudFront resources" (HTTP 403). Open a support case under Account and billing, Account Activation, Account Verification. In our case AWS lifted the block about 3 hours later, and nothing else was needed.
+- A failed first deployment leaves the `GripLog` stack in `ROLLBACK_COMPLETE`. Delete it and wait for the deletion before you deploy again:
+
+```bash
+aws cloudformation delete-stack --stack-name GripLog
+aws cloudformation wait stack-delete-complete --stack-name GripLog
+```
 
 ## Options
 
