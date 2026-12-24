@@ -16,7 +16,8 @@ for (const story of Object.values(index.entries).filter((entry) => entry.type ==
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
 
-    await page.goto(`/iframe.html?viewMode=story&id=${story.id}`);
+    // The accessibility addon would run axe on its own too, and axe refuses a second run at once.
+    await page.goto(`/iframe.html?viewMode=story&id=${story.id}&globals=a11y.manual:!true`);
     // Storybook swaps this class for an error one when a story throws.
     await expect(page.locator("body")).toHaveClass(/sb-show-main/);
     await expect(page.locator("#storybook-root")).not.toBeEmpty();

@@ -140,7 +140,7 @@ export default function LandingPage() {
               <div className="relative h-[640px] w-[288px] overflow-hidden rounded-[2.125rem] bg-background">
                 <Image
                   src={poster}
-                  alt="The phone app in the middle of a workout: bench press sets ticked off and the rest timer counting down."
+                  alt="The phone app in the middle of a workout: three bench press sets ticked off, the next ones filled in from last time."
                   width={360}
                   height={800}
                   preload
