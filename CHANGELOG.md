@@ -46,5 +46,6 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 
 ### Fixed
 
+- **The browser demo opens in more than one tab.** Every tab after the first ended on "Database error: Invalid VFS state", because one tab at a time can hold the database file. The others now keep their log in memory, until they are closed.
 - SQLite calls in the browser are limited by the clock instead of by a loop count, which gave up too early on a busy machine.
 - **What a screen reader gets from the phone app.** Ticked, selected, disabled and busy states now reach it in the browser, pictures that only repeat a name are skipped and text fields have labels. A routine row is no longer a button with a button inside, and buttons take their names from the text they show.
