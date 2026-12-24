@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ReactNode } from "react";
 
+import { Mark } from "@/components/Mark";
+
 import { SITE_NAME } from "./site";
 import { theme } from "./theme";
 
@@ -12,20 +14,19 @@ export const OG_SIZE = { width: 1200, height: 630 };
 /** A preview may be reused for as long as the page itself may be stale, so going private reaches both alike. */
 const OG_HEADERS = { "Cache-Control": "public, max-age=60, stale-while-revalidate=240" };
 
-let assets: Promise<[Buffer, Buffer, Buffer]> | undefined;
+let fonts: Promise<[Buffer, Buffer]> | undefined;
 
 // The server's working directory is the app folder, in development and in the standalone build.
-function loadAssets() {
-  assets ??= Promise.all([
+function loadFonts() {
+  fonts ??= Promise.all([
     readFile(join(process.cwd(), "assets/fonts/Onest-Medium.ttf")),
     readFile(join(process.cwd(), "assets/fonts/Onest-Bold.ttf")),
-    readFile(join(process.cwd(), "public/logo.png")),
   ]);
-  return assets;
+  return fonts;
 }
 
 export async function ogOptions() {
-  const [medium, bold] = await loadAssets();
+  const [medium, bold] = await loadFonts();
   return {
     ...OG_SIZE,
     headers: OG_HEADERS,
@@ -36,17 +37,12 @@ export async function ogOptions() {
   };
 }
 
-export async function ogLogo(): Promise<string> {
-  const [, , logo] = await loadAssets();
-  return `data:image/png;base64,${logo.toString("base64")}`;
-}
-
 /** Cuts long names and titles so they cannot push the numbers out of the picture. */
 export function clip(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
-export function OgFrame({ logo, children }: { logo: string; children: ReactNode }) {
+export function OgFrame({ children }: { children: ReactNode }) {
   return (
     <div
       style={{
@@ -65,8 +61,7 @@ export function OgFrame({ logo, children }: { logo: string; children: ReactNode 
       <div
         style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 32, fontWeight: 700 }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logo} alt="" width={52} height={52} style={{ borderRadius: 12 }} />
+        <Mark width={60} />
         {SITE_NAME}
       </div>
       {children}

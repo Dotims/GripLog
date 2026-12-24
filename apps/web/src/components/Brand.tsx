@@ -1,7 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 
-import logo from "../../public/logo.png";
+import { Mark } from "./Mark";
 
 type Props = {
   href?: string;
@@ -13,7 +12,7 @@ type Props = {
 export function Brand({ href, prefetch, reload }: Props) {
   const mark = (
     <>
-      <Image src={logo} alt="" width={30} height={30} className="rounded-chip" />
+      <Mark />
       GripLog
     </>
   );

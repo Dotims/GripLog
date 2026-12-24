@@ -25,6 +25,7 @@ What changed for someone who uses or runs GripLog. Releases are tagged `vX.Y.Z`;
 
 ### Changed
 
+- **A new logo.** Four strokes and one across: a tally of five, drawn as a closed fist. It replaces the red ring in the phone app, on the web and in link previews. While the app opens in a browser the strokes are counted, and the thumb closes over them once the app is there. Rest notifications on Android use it as their icon.
 - **The phone app's look.** The accent colour marks the main action of a screen and the one current thing, where it used to do 8 jobs. Sections sit on the background instead of in cards, confirmations are a sheet inside the app instead of the system alert, and a routine exercise reads as one sentence.
 - **The recording and the screenshots** in the README are new, taken from the browser build on the demo's sample data.
 - The web app is rewritten in Next.js with Tailwind: the dashboard as before, plus server-rendered public pages, component tests and a Playwright suite with accessibility checks.

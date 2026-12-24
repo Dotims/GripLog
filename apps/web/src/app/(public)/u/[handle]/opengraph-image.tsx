@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 
 import { formatVolume, plural } from "@/lib/format";
 import { buildHeatmap } from "@/lib/heatmap";
-import { clip, OG_SIZE, ogLogo, ogOptions, OgFrame } from "@/lib/og";
+import { clip, OG_SIZE, ogOptions, OgFrame } from "@/lib/og";
 import { loadPublicProfile } from "@/lib/public-data";
 import { theme } from "@/lib/theme";
 
@@ -30,7 +30,7 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
       : `${plural(profile.totals.workouts, "workout")} · ${formatVolume(profile.totals.volumeKg)} lifted`;
 
   return new ImageResponse(
-    <OgFrame logo={await ogLogo()}>
+    <OgFrame>
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ fontSize: 76, fontWeight: 700, letterSpacing: -2, lineHeight: 1.1 }}>
           {clip(profile.name, 26)}

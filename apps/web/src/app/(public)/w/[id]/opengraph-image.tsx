@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 
 import { factsLine, formatUtcDate, plural, workoutFacts } from "@/lib/format";
-import { clip, OG_SIZE, ogLogo, ogOptions, OgFrame } from "@/lib/og";
+import { clip, OG_SIZE, ogOptions, OgFrame } from "@/lib/og";
 import { loadPublicWorkout } from "@/lib/public-data";
 import { theme } from "@/lib/theme";
 
@@ -20,7 +20,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const rest = exercises.length - 3;
 
   return new ImageResponse(
-    <OgFrame logo={await ogLogo()}>
+    <OgFrame>
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ fontSize: 72, fontWeight: 700, letterSpacing: -2, lineHeight: 1.1 }}>
           {clip(workout.title, 44)}
