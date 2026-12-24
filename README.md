@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="docs/media/icon.png" width="96" alt="GripLog logo" />
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/brand/mark-on-light.svg" />
+  <img src="docs/brand/mark.svg" width="116" alt="GripLog logo: four fingers and a thumb, a closed fist that is also a tally of five" />
+</picture>
 
 # GripLog
 
@@ -186,6 +189,7 @@ packages/
   catalogue/   Exercise catalogue shared by the app and the API
 infra/         AWS infrastructure as CDK code, with its deploy scripts
 docs/
+  brand/       The logo as vector files; apps/mobile/scripts/icons.mjs draws the icons from them
   decisions/   Short records of the choices that shaped the project
 ```
 

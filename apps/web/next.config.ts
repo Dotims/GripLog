@@ -13,7 +13,7 @@ const config: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
-  // The only raster asset is a 7 kB logo, so the image optimizer would be dead weight in the container.
+  // The only picture is one small poster, so the image optimizer would be dead weight in the container.
   images: { unoptimized: true },
   // sharp is tied to one libc. Without it next/og draws with its bundled WebAssembly renderer.
   outputFileTracingExcludes: { "next-server": SHARP, "/*": SHARP },
