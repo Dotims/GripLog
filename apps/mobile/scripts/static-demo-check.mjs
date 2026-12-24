@@ -21,6 +21,17 @@ function expect(what, passed, detail) {
   if (!passed) failures.push({ what, detail });
 }
 
+// A label is cut when the tab bar leaves its line less height than the text needs.
+function cutTabLabels(scope) {
+  return scope.getByRole("tab").evaluateAll((tabs) =>
+    tabs
+      .flatMap((tab) => [...tab.querySelectorAll("*")])
+      .filter((node) => node.children.length === 0 && node.textContent.trim())
+      .filter((node) => node.scrollHeight > node.clientHeight + 1)
+      .map((node) => node.textContent),
+  );
+}
+
 const browser = await chromium.launch();
 try {
   // A phone: the address is the app itself.
@@ -37,6 +48,9 @@ try {
     await start.isVisible(),
     await page.locator("body").innerText(),
   );
+
+  const cutOnPhone = await cutTabLabels(page);
+  expect("phone: no tab label is cut", cutOnPhone.length === 0, cutOnPhone);
 
   // Exercise pictures come from another site, which is why the isolation is "credentialless".
   // Reported, not required: that site being slow is no reason to hold a deployment back.
@@ -80,6 +94,8 @@ try {
       .innerText()
       .catch((error) => String(error)),
   );
+  const cutInFrame = await cutTabLabels(wide.frameLocator("#app"));
+  expect("desktop: no tab label is cut in the frame", cutInFrame.length === 0, cutInFrame);
   await desktop.close();
 } finally {
   await browser.close();
