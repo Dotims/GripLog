@@ -26,4 +26,5 @@ Publishing is gated by a browser check. The build is served from a stand-in file
 - The first visit loads the page twice.
 - Safari and browsers on iOS still cannot run it, because they do not support `credentialless`.
 - On this host, the worker is one more thing that sits between the app and the network.
+- One tab at a time can hold the database file. A second tab of the demo keeps its log in memory, so it is gone when that tab closes.
 - The web dashboard and the API are not part of this demo. They need a server.

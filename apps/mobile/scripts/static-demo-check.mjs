@@ -96,6 +96,28 @@ try {
   );
   const cutInFrame = await cutTabLabels(wide.frameLocator("#app"));
   expect("desktop: no tab label is cut in the frame", cutInFrame.length === 0, cutInFrame);
+
+  // The first tab holds the database file for as long as it is open.
+  const second = await desktop.newPage();
+  const errors = [];
+  second.on("pageerror", (error) => errors.push(String(error)));
+  await second.goto(`${origin}${base}/`);
+  const secondApp = second.frameLocator("#app");
+  const secondStart = secondApp.getByTestId("start-workout");
+  await secondStart.waitFor({ state: "visible", timeout: 60_000 }).catch(() => {});
+  expect(
+    "desktop: a second tab runs next to the first",
+    await secondStart.isVisible(),
+    await secondApp
+      .locator("body")
+      .innerText()
+      .catch((error) => String(error)),
+  );
+  await secondStart.click().catch(() => {});
+  const finish = secondApp.getByTestId("finish-workout");
+  await finish.waitFor({ state: "visible", timeout: 30_000 }).catch(() => {});
+  expect("desktop: a workout starts in the second tab", await finish.isVisible());
+  expect("desktop: the second tab reports no error", errors.length === 0, errors);
   await desktop.close();
 } finally {
   await browser.close();
